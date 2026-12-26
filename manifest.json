@@ -1,0 +1,18 @@
+{
+  "name": "APxTuner — AI Music Vault & Arranger",
+  "short_name": "APxTuner",
+  "description": "Open-source audio vault, pitch tuner, and AI arranger for Western, Indian & contemporary music.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0a0a0d",
+  "theme_color": "#0a0a0d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

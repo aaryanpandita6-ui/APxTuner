@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0a0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>APxTuner — AI Music Vault &amp; Arranger</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0a0a0d',
+              surface: '#111116',
+              card: '#16161d',
+              elevated: '#1d1d26',
+              border: '#272732',
+              muted: '#8b8b9e',
+              accent: '#ef4444',
+              accentGlow: '#ff3b47',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #272732 #0a0a0d;
+    }
+    body {
+      background-color: #0a0a0d;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .glow-red {
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.25);
+    }
+    .glow-red-strong {
+      box-shadow: 0 0 32px rgba(255, 59, 71, 0.45), 0 0 8px rgba(255, 59, 71, 0.6);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.38); opacity: 0; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+    .talk-ring {
+      animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes eqBar {
+      0%, 100% { height: 25%; }
+      50% { height: 95%; }
+    }
+    .eq-bar-1 { animation: eqBar 0.9s ease-in-out infinite; }
+    .eq-bar-2 { animation: eqBar 0.6s ease-in-out infinite 0.15s; }
+    .eq-bar-3 { animation: eqBar 1.1s ease-in-out infinite 0.3s; }
+    .eq-bar-4 { animation: eqBar 0.75s ease-in-out infinite 0.1s; }
+    .glass-panel {
+      background: rgba(17, 17, 22, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .wave-bar {
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+    input[type="range"] {
+      accent-color: #ef4444;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-studio-bg text-gray-100 antialiased selection:bg-red-500/30 selection:text-red-200">
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 glass-panel border-b border-studio-border px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600/30 to-zinc-900 border border-red-500/40 flex items-center justify-center glow-red">
+        <span class="font-mono font-bold text-[11px] tracking-tighter text-white">AP<span class="text-red-500">x</span></span>
+      </div>
+      <div>
+        <div class="text-sm font-semibold leading-none tracking-tight">APxTuner</div>
+        <div class="text-[10px] text-studio-muted font-mono mt-0.5">AI Audio Studio</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="mobileTalkBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-medium glow-red transition">
+        <i data-lucide="mic" class="w-5 h-5"></i>
+        <span>Talk</span>
+      </button>
+      <button id="mobileSettingsBtn" type="button" class="p-2 rounded-lg bg-studio-card border border-studio-border text-gray-300 hover:text-white" title="Settings &amp; Install">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="flex-1 flex min-h-0">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-studio-surface border-r border-studio-border sticky top-0 h-screen">
+      <!-- Brand -->
+      <div class="px-5 py-5 border-b border-studio-border flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600/30 via-zinc-900 to-black border border-red-500/40 flex items-center justify-center glow-red shrink-0">
+          <span class="font-mono font-bold text-xs tracking-tighter text-white">AP<span class="text-red-500">x</span></span>
+        </div>
+        <div class="min-w-0">
+          <div class="text-base font-semibold tracking-tight text-white truncate">APxTuner</div>
+          <div class="text-[11px] font-mono text-studio-muted truncate">MIT Open Source · PWA</div>
+        </div>
+      </div>
+
+      <!-- Primary Nav -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <div class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Studio</div>
+        <button data-nav="vault" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="disc-3" class="w-5 h-5 shrink-0"></i>
+          <span>Audio Vault</span>
+          <span id="sidebarTrackCount" class="ml-auto text-[11px] font-mono px-1.5 py-0.5 rounded bg-studio-elevated text-zinc-300">0</span>
+        </button>
+        <button data-nav="projects" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="folders" class="w-5 h-5 shrink-0"></i>
+          <span>Projects</span>
+          <span id="sidebarProjectCount" class="ml-auto text-[11px] font-mono px-1.5 py-0.5 rounded bg-studio-elevated text-zinc-300">0</span>
+        </button>
+        <button data-nav="ingest" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="audio-waveform" class="w-5 h-5 shrink-0"></i>
+          <span>Record &amp; Auto-Sort</span>
+        </button>
+        <button data-nav="studio" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 shrink-0"></i>
+          <span>Tune &amp; Fix Studio</span>
+          
+        </button>
+
+        <div class="px-3 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Intelligence</div>
+        <button data-nav="knowledge" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="book-open-text" class="w-5 h-5 shrink-0"></i>
+          <span>Music Knowledge</span>
+        </button>
+        <button data-nav="assistant" type="button" class="nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition">
+          <i data-lucide="sparkles" class="w-5 h-5 shrink-0"></i>
+          <span>AI Arranger</span>
+        </button>
+
+        <div class="px-3 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Quick Projects</div>
+        <div id="sidebarProjectList" class="space-y-0.5"></div>
+      </nav>
+
+      <!-- Talk To Button & Settings -->
+      <div class="p-3 border-t border-studio-border space-y-2">
+        <button id="sidebarTalkBtn" type="button" class="w-full relative flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white text-sm font-semibold glow-red transition">
+          <i data-lucide="mic" class="w-5 h-5"></i>
+          <span>Talk to AI</span>
+        </button>
+        <button data-nav="settings" type="button" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-studio-muted hover:text-white transition">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Install on Phone &amp; Settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 flex flex-col pb-28 lg:pb-24">
+      <!-- Top Context Strip (Desktop) -->
+      <div class="hidden lg:flex items-center justify-between px-6 py-3.5 border-b border-studio-border glass-panel sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <h1 id="pageTitle" class="text-lg font-semibold tracking-tight text-white">Audio Vault</h1>
+          <span class="hidden xl:inline text-zinc-600">/</span>
+          <span id="pageSubtitle" class="hidden xl:inline text-xs text-studio-muted truncate">Auto-sorted recordings across Western, Indian &amp; Contemporary traditions</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="globalSearch" type="text" placeholder="Search tracks, ragas, keys, moods..." class="pl-8 pr-3 py-1.5 w-64 rounded-lg bg-studio-card border border-studio-border text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70 transition" />
+          </div>
+          <button id="topAutoSortBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card border border-studio-border hover:border-red-500/50 text-xs font-medium text-gray-200 transition">
+            <i data-lucide="wand-sparkles" class="w-3.5 h-3.5 text-red-400"></i>
+            <span>Auto-Sort All</span>
+          </button>
+          <button id="topQuickUploadBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-black hover:bg-gray-200 text-xs font-semibold transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Add Audio</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Views Container -->
+      <div class="p-4 lg:p-6 space-y-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- VIEW: VAULT -->
+        <section id="view-vault" class="app-view space-y-5">
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between text-xs text-studio-muted">
+                <span>Recordings</span>
+                <i data-lucide="audio-lines" class="w-5 h-5 text-red-400"></i>
+              </div>
+              <div id="kpiTotalTracks" class="text-2xl font-bold font-mono mt-1.5">0</div>
+              <div id="kpiTotalDuration" class="text-[11px] text-zinc-500 mt-0.5 font-mono">00:00 total</div>
+            </div>
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between text-xs text-studio-muted">
+                <span>Traditions Mapped</span>
+                <i data-lucide="globe" class="w-5 h-5 text-amber-400"></i>
+              </div>
+              <div id="kpiTraditions" class="text-2xl font-bold font-mono mt-1.5">0</div>
+              <div class="text-[11px] text-zinc-500 mt-0.5">Western · Indian · Current</div>
+            </div>
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between text-xs text-studio-muted">
+                <span>Avg Tempo</span>
+                <i data-lucide="gauge" class="w-5 h-5 text-cyan-400"></i>
+              </div>
+              <div id="kpiAvgBpm" class="text-2xl font-bold font-mono mt-1.5">0 <span class="text-xs font-normal text-zinc-500">BPM</span></div>
+              <div id="kpiBpmRange" class="text-[11px] text-zinc-500 mt-0.5 font-mono">-- range</div>
+            </div>
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between text-xs text-studio-muted">
+                <span>Active Projects</span>
+                <i data-lucide="layers" class="w-5 h-5 text-emerald-400"></i>
+              </div>
+              <div id="kpiProjects" class="text-2xl font-bold font-mono mt-1.5">0</div>
+              <div id="kpiStorageMode" class="text-[11px] text-zinc-500 mt-0.5">IndexedDB local vault</div>
+            </div>
+          </div>
+
+          <!-- Filter & Sort Controls -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="lg:hidden relative flex-1 min-w-[180px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="mobileSearch" type="text" placeholder="Search tracks, ragas, keys..." class="pl-8 pr-3 py-1.5 w-full rounded-lg bg-studio-bg border border-studio-border text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70" />
+              </div>
+              <div id="traditionPills" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-studio-border/60">
+              <select id="filterProject" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70"></select>
+              <select id="filterGenre" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70"></select>
+              <select id="filterMood" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70"></select>
+              <select id="sortSelect" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70 ml-auto">
+                <option value="newest">Sort: Newest Added</option>
+                <option value="bpm_asc">Sort: BPM (Low → High)</option>
+                <option value="bpm_desc">Sort: BPM (High → Low)</option>
+                <option value="energy_desc">Sort: Energy (High → Low)</option>
+                <option value="genre">Sort: Genre (A → Z)</option>
+                <option value="key">Sort: Key / Raga</option>
+                <option value="duration_desc">Sort: Longest First</option>
+              </select>
+              <button id="resetFiltersBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-studio-elevated transition">Reset</button>
+            </div>
+          </div>
+
+          <!-- Recordings List -->
+          <div class="space-y-2.5" id="tracksContainer"></div>
+
+          <!-- Analytics Mini Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Library by Genre</h3>
+                  <p class="text-[11px] text-studio-muted">Automatic classification across your vault</p>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-studio-elevated text-zinc-300">Auto-Tagged</span>
+              </div>
+              <div class="relative h-56">
+                <canvas id="genreChart"></canvas>
+              </div>
+            </div>
+            <div class="bg-studio-card border border-studio-border rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Tempo &amp; Energy Map</h3>
+                  <p class="text-[11px] text-studio-muted">Spot arrangement transitions &amp; set pacing</p>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-studio-elevated text-zinc-300">BPM vs Energy</span>
+              </div>
+              <div class="relative h-56">
+                <canvas id="energyScatterChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PROJECTS -->
+        <section id="view-projects" class="app-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">Music Projects &amp; Arrangement Arcs</h2>
+              <p class="text-xs text-studio-muted">Each project tracks key compatibility, Raga bridges, BPM flow, and notes the AI Assistant understands.</p>
+            </div>
+            <button id="newProjectBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold glow-red transition">
+              <i data-lucide="folder-plus" class="w-4 h-4"></i>
+              <span>New Project</span>
+            </button>
+          </div>
+          <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          <div id="projectDetailPanel" class="hidden bg-studio-card border border-studio-border rounded-xl p-5 space-y-4"></div>
+        </section>
+
+        <!-- VIEW: RECORD & AUTO-SORT -->
+        <section id="view-ingest" class="app-view hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Upload & Dropzone -->
+            <div class="bg-studio-card border border-studio-border rounded-xl p-5 space-y-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+                  <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Import Audio &amp; Auto-Listen</h2>
+                  <p class="text-[11px] text-studio-muted">Drop MP3, WAV, M4A, OGG, or WebM — analyzed locally with Web Audio API</p>
+                </div>
+              </div>
+              <div id="dropZone" class="border-2 border-dashed border-studio-border hover:border-red-500/60 rounded-xl p-8 text-center transition cursor-pointer bg-studio-bg/60">
+                <i data-lucide="file-audio-2" class="w-10 h-10 text-zinc-500 mx-auto mb-3"></i>
+                <p class="text-sm font-medium text-gray-200">Drag &amp; drop recordings here</p>
+                <p class="text-xs text-studio-muted mt-1">or tap to browse files from your phone or computer</p>
+                <input id="audioFileInput" type="file" accept="audio/*" multiple class="hidden" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-xs text-studio-muted">Default target project:</label>
+                <select id="ingestProjectSelect" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70 flex-1 min-w-[160px]"></select>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                <input id="autoAssignProjectChk" type="checkbox" checked class="rounded border-zinc-600 bg-studio-bg accent-red-500" />
+                <span>Let AI automatically pick the best matching project by genre, BPM &amp; tradition</span>
+              </label>
+            </div>
+
+            <!-- Live Microphone Recorder -->
+            <div class="bg-studio-card border border-studio-border rounded-xl p-5 space-y-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+                  <i data-lucide="mic" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Live Idea Recorder</h2>
+                  <p class="text-[11px] text-studio-muted">Capture hums, riffs, tabla rhythms, or vocals — auto-sorted on stop</p>
+                </div>
+              </div>
+              <div class="bg-studio-bg border border-studio-border rounded-xl p-4 space-y-3">
+                <canvas id="liveWaveformCanvas" class="w-full h-24 rounded-lg bg-black/50"></canvas>
+                <div class="flex items-center justify-between">
+                  <span id="recordStatusText" class="text-xs font-mono text-studio-muted">READY · 00:00</span>
+                  <div class="flex items-center gap-2">
+                    <button id="startRecordBtn" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold glow-red transition">
+                      <i data-lucide="circle-dot" class="w-3.5 h-3.5"></i>
+                      <span>Record</span>
+                    </button>
+                    <button id="stopRecordBtn" type="button" disabled class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-studio-elevated text-zinc-300 hover:text-white disabled:opacity-40 text-xs font-semibold transition">
+                      <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                      <span>Stop &amp; Analyze</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <input id="recordingTitleInput" type="text" placeholder="Optional take title (e.g., Dark Violin Intro Idea)" class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70" />
+            </div>
+          </div>
+
+          <!-- Latest Analysis Report Card -->
+          <div id="analysisReportCard" class="hidden bg-studio-card border border-red-500/40 rounded-xl p-5 space-y-4"></div>
+        </section>
+
+        <!-- VIEW: TUNE & FIX STUDIO -->
+        <section id="view-studio" class="app-view hidden space-y-5">
+          <!-- Top Track Selector Bar -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <label for="studioTrackSelect" class="block text-[10px] font-mono uppercase tracking-wider text-zinc-400">Select Recording or Mumbled Take to Fix</label>
+                <select id="studioTrackSelect" class="mt-0.5 w-full max-w-md bg-studio-bg border border-studio-border rounded-lg px-3 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-red-500/70"></select>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="studioTrackBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-studio-bg border border-studio-border text-zinc-300">--</span>
+              <button id="studioSaveFixedBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Save Tuned Copy</span>
+              </button>
+              <button id="studioExportWavBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-studio-elevated hover:bg-zinc-700 border border-studio-border text-xs font-medium text-gray-200 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export WAV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <!-- Left: Pitch Correction & Cleanup Rack -->
+            <div class="xl:col-span-7 bg-studio-card border border-studio-border rounded-xl p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Pitch Correction &amp; Mumble Cleanup</h2>
+                  <p class="text-[11px] text-studio-muted">Snap off-key notes to a Western mode or Indian Raga &amp; filter background rumble</p>
+                </div>
+                <span id="studioDetuneReadout" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Ready</span>
+              </div>
+
+              <!-- Before/After Pitch Contour Canvas -->
+              <div class="bg-studio-bg border border-studio-border rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1.5 text-red-400"><span class="w-2.5 h-0.5 bg-red-400 inline-block"></span>Raw Pitch (Off-Key)</span>
+                    <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span>Tuned / Scale-Snapped</span>
+                  </div>
+                  <span id="studioCanvasScaleLabel" class="text-zinc-400">D · Darbari Kanada</span>
+                </div>
+                <canvas id="pitchContourCanvas" width="760" height="210" class="w-full h-48 rounded-lg bg-[#07070a]"></canvas>
+              </div>
+
+              <!-- Scale & Tuning Controls -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block text-studio-muted mb-1">Target Tonic / Root (Sa)</label>
+                  <select id="studioRootSelect" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 font-mono text-gray-100 focus:outline-none focus:border-red-500/70">
+                    <option>C</option><option>C#</option><option selected>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-studio-muted mb-1">Target Mode / Indian Raga</label>
+                  <select id="studioScaleSelect" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100 focus:outline-none focus:border-red-500/70">
+                    <optgroup label="Indian Ragas (Hindustani)">
+                      <option value="raga:Darbari Kanada">Raga Darbari Kanada (Dark Minor)</option>
+                      <option value="raga:Yaman (Kalyan)">Raga Yaman / Kalyan (Lydian)</option>
+                      <option value="raga:Bhairavi">Raga Bhairavi (Phrygian)</option>
+                      <option value="raga:Bhairav">Raga Bhairav (Double Harmonic)</option>
+                      <option value="raga:Kafi">Raga Kafi (Dorian)</option>
+                      <option value="raga:Bilawal">Raga Bilawal (Major)</option>
+                      <option value="raga:Todi (Miyan ki Todi)">Raga Todi (Dramatic)</option>
+                    </optgroup>
+                    <optgroup label="Western Modes">
+                      <option value="mode:Natural Minor">Natural Minor (Aeolian)</option>
+                      <option value="mode:Major">Major (Ionian)</option>
+                      <option value="mode:Dorian">Dorian</option>
+                      <option value="mode:Phrygian">Phrygian</option>
+                      <option value="mode:Lydian">Lydian</option>
+                    </optgroup>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 text-xs">
+                <div>
+                  <div class="flex justify-between mb-1"><span class="text-studio-muted">Correction Strength</span><span id="studioStrengthVal" class="font-mono text-emerald-300">85%</span></div>
+                  <input id="studioStrengthSlider" type="range" min="0" max="100" value="85" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span class="text-studio-muted">Retune Speed</span><span id="studioSpeedVal" class="font-mono text-cyan-300">Natural</span></div>
+                  <input id="studioSpeedSlider" type="range" min="1" max="10" value="6" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span class="text-studio-muted">Fine Pitch (cents)</span><span id="studioCentsVal" class="font-mono text-zinc-200">0 ¢</span></div>
+                  <input id="studioCentsSlider" type="range" min="-50" max="50" value="0" class="w-full" />
+                </div>
+              </div>
+
+              <!-- Mumble Cleanup Toggles -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-studio-border/60 text-xs">
+                <label class="flex items-center gap-2 bg-studio-bg border border-studio-border rounded-lg px-3 py-2 cursor-pointer">
+                  <input id="cleanupLowCut" type="checkbox" checked class="accent-emerald-500" />
+                  <span>85Hz Rumble Cut</span>
+                </label>
+                <label class="flex items-center gap-2 bg-studio-bg border border-studio-border rounded-lg px-3 py-2 cursor-pointer">
+                  <input id="cleanupClarity" type="checkbox" checked class="accent-emerald-500" />
+                  <span>Vocal Clarity +4dB</span>
+                </label>
+                <label class="flex items-center gap-2 bg-studio-bg border border-studio-border rounded-lg px-3 py-2 cursor-pointer">
+                  <input id="cleanupComp" type="checkbox" checked class="accent-emerald-500" />
+                  <span>Level Mumbles</span>
+                </label>
+              </div>
+
+              <!-- Audition Buttons -->
+              <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                <button id="studioPlayRawBtn" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-studio-elevated hover:bg-zinc-700 border border-studio-border text-xs font-semibold text-gray-200 transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  <span>Audition Raw</span>
+                </button>
+                <button id="studioPlayTunedBtn" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold glow-red transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>Audition Tuned</span>
+                </button>
+                <button id="studioAutoDetectTuneBtn" type="button" class="ml-auto px-3 py-2 rounded-lg bg-studio-bg hover:bg-studio-elevated border border-studio-border text-[11px] font-medium text-amber-300 transition">Auto-Match Track Key</button>
+              </div>
+            </div>
+
+            <!-- Right: AI + User Arrangement Completer -->
+            <div class="xl:col-span-5 bg-studio-card border border-studio-border rounded-xl p-5 flex flex-col gap-4">
+              <div>
+                <h2 class="text-sm font-semibold text-white">AI + Your Input Arrangement Completer</h2>
+                <p class="text-[11px] text-studio-muted">Turn rough ideas or mumbled hooks into a finished structure using your creative notes</p>
+              </div>
+
+              <!-- User Creative Direction Input -->
+              <div class="space-y-2">
+                <textarea id="studioUserDirection" rows="2" placeholder="Tell the AI how to complete/fix this take (e.g., &quot;Add heavy trumpets &amp; choir on chorus, keep a soft bansuri intro, Broadway Act II build&quot;)" class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70"></textarea>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="studioStyleTemplate" class="flex-1 min-w-[150px] bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500/70">
+                    <option value="hybrid">Hybrid Orchestral + Indian Fusion</option>
+                    <option value="broadway">Western Musical (Broadway Arc)</option>
+                    <option value="indian">Indian Musical (Alap → Mukhda → Antara)</option>
+                    <option value="pop">Contemporary Pop / Streaming Hook</option>
+                  </select>
+                  <button id="studioGenerateArrBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-black hover:bg-gray-200 text-xs font-semibold transition">
+                    <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Complete Track</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Instrument Layers Toggle Chips -->
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Active Arrangement Layers (hear them together)</div>
+                <div id="studioLayersGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Generated Arrangement Blueprint -->
+              <div id="studioArrangementList" class="space-y-2 flex-1 max-h-[290px] overflow-y-auto pr-1"></div>
+
+              <div class="flex flex-wrap gap-2 pt-2 border-t border-studio-border/60">
+                <button id="studioPreviewArrBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-studio-elevated hover:bg-red-600 text-white text-xs font-semibold transition">
+                  <i data-lucide="music" class="w-3.5 h-3.5"></i>
+                  <span>Play Completed Mock</span>
+                </button>
+                <button id="studioApplyArrBtn" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">Save Blueprint to Track</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: KNOWLEDGE HUB -->
+        <section id="view-knowledge" class="app-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">Musical Knowledge Base &amp; Cross-Tradition Bridge</h2>
+              <p class="text-xs text-studio-muted">Interactive reference for Western Musicals, Indian Musicals (Ragas/Thaats/Talas), and Current Songs — tap Play to audition with Web Audio synthesis.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5" id="knowledgeTabs">
+              <button data-ktab="indian" type="button" class="ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Indian Musicals &amp; Ragas</button>
+              <button data-ktab="western" type="button" class="ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Western Musicals &amp; Modes</button>
+              <button data-ktab="current" type="button" class="ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Current Songs &amp; Forms</button>
+              <button data-ktab="bridge" type="button" class="ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Raga ↔ Mode Bridge</button>
+              <button data-ktab="tala" type="button" class="ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Tala Rhythm Lab</button>
+            </div>
+          </div>
+          <div id="knowledgeContent" class="space-y-4"></div>
+        </section>
+
+        <!-- VIEW: AI ASSISTANT -->
+        <section id="view-assistant" class="app-view hidden space-y-4">
+          <div class="bg-studio-card border border-studio-border rounded-xl overflow-hidden flex flex-col min-h-[580px]">
+            <!-- Assistant Header -->
+            <div class="px-5 py-4 border-b border-studio-border flex flex-wrap items-center justify-between gap-3 bg-studio-surface/70">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-400">
+                  <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-semibold text-white">APxTuner AI Arranger</h2>
+                  <p id="assistantContextLabel" class="text-[11px] text-studio-muted font-mono">Context: All Projects</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="assistantProjectScope" class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500/70"></select>
+                <button id="toggleVoiceReplyBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-bg border border-studio-border text-xs text-gray-300 hover:text-white transition" title="Toggle spoken replies">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                  <span id="voiceReplyStatus">Voice Off</span>
+                </button>
+                <button id="clearChatBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-studio-elevated transition">Clear</button>
+              </div>
+            </div>
+
+            <!-- Messages -->
+            <div id="chatMessages" class="flex-1 overflow-y-auto p-5 space-y-4 max-h-[420px]"></div>
+
+            <!-- Quick Prompts -->
+            <div class="px-4 py-2.5 border-t border-studio-border/60 bg-studio-bg/50 flex flex-wrap gap-1.5">
+              <button type="button" class="quick-prompt px-2.5 py-1 rounded-full bg-studio-elevated hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-[11px] text-gray-300 transition">Analyze my active project</button>
+              <button type="button" class="quick-prompt px-2.5 py-1 rounded-full bg-studio-elevated hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-[11px] text-gray-300 transition">Suggest Raga &amp; Western mode fusion</button>
+              <button type="button" class="quick-prompt px-2.5 py-1 rounded-full bg-studio-elevated hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-[11px] text-gray-300 transition">Order tracks for a live set</button>
+              <button type="button" class="quick-prompt px-2.5 py-1 rounded-full bg-studio-elevated hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-[11px] text-gray-300 transition">Compare Broadway vs Bollywood song form</button>
+              <button type="button" class="quick-prompt px-2.5 py-1 rounded-full bg-studio-elevated hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-[11px] text-gray-300 transition">Current pop &amp; hybrid arranging tips</button>
+            </div>
+
+            <!-- Composer -->
+            <div class="p-3.5 border-t border-studio-border bg-studio-surface flex items-center gap-2">
+              <button id="assistantMicBtn" type="button" class="w-10 h-10 shrink-0 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center glow-red transition" title="Talk to AI">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+              <input id="chatInput" type="text" placeholder="Ask about arranging, ragas, Broadway structures, current songs, or your projects..." class="flex-1 bg-studio-bg border border-studio-border rounded-xl px-4 py-2.5 text-sm text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70" />
+              <button id="chatSendBtn" type="button" class="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-200 text-black text-xs font-semibold transition">Send</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS & INSTALL PWA -->
+        <section id="view-settings" class="app-view hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Install on Phone -->
+            <div class="bg-studio-card border border-studio-border rounded-xl p-5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="smartphone" class="w-5 h-5 text-red-400"></i>
+                <h2 class="text-sm font-semibold text-white">Install on Your Phone (PWA)</h2>
+              </div>
+              <p class="text-xs text-studio-muted leading-relaxed">APxTuner is packaged as an MIT open-source Progressive Web App. Once hosted on GitHub Pages, Vercel, or Netlify, install it natively with no app store fee:</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="bg-studio-bg border border-studio-border rounded-lg p-3 space-y-1.5">
+                  <div class="font-semibold text-white">Android (Chrome)</div>
+                  <p class="text-studio-muted">Open the hosted URL → tap the <span class="text-gray-200">⋮ Menu</span> → <span class="text-gray-200">Install app / Add to Home Screen</span>.</p>
+                </div>
+                <div class="bg-studio-bg border border-studio-border rounded-lg p-3 space-y-1.5">
+                  <div class="font-semibold text-white">iPhone (Safari)</div>
+                  <p class="text-studio-muted">Open the hosted URL → tap <span class="text-gray-200">Share</span> → <span class="text-gray-200">Add to Home Screen</span>.</p>
+                </div>
+              </div>
+              <div class="text-[11px] font-mono bg-studio-bg border border-studio-border rounded-lg p-3 text-zinc-300">
+                Included in <span class="text-red-400">apxtuner-opensource.zip</span>: index.html · manifest.json · sw.js · backend/app.py (FastAPI + Whisper/Librosa starter) · README.md · MIT LICENSE
+              </div>
+            </div>
+
+            <!-- Optional Live LLM Key -->
+            <div class="bg-studio-card border border-studio-border rounded-xl p-5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="key-round" class="w-5 h-5 text-cyan-400"></i>
+                <h2 class="text-sm font-semibold text-white">AI Engine Configuration</h2>
+              </div>
+              <p class="text-xs text-studio-muted leading-relaxed">By default, APxTuner uses its built-in <span class="text-gray-200">Offline Musicology &amp; Project-Aware Engine</span>. When hosting your own open-source copy, you can optionally connect a Gemini API key to unlock free-form LLM responses directly in your browser (stored only in your local browser).</p>
+              <div class="space-y-2">
+                <label class="block text-[11px] text-studio-muted">Optional Gemini API Key (for self-hosted live LLM mode)</label>
+                <div class="flex gap-2">
+                  <input id="apiKeyInput" type="password" placeholder="AIza... (leave blank for built-in engine)" class="flex-1 bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70" />
+                  <button id="saveApiKeyBtn" type="button" class="px-3.5 py-2 rounded-lg bg-studio-elevated hover:bg-red-600 text-xs font-medium text-white transition">Save</button>
+                </div>
+                <p id="apiKeyStatus" class="text-[11px] font-mono text-zinc-500">Mode: Built-in Musicology Engine (Zero API required)</p>
+              </div>
+            </div>
+
+            <!-- Backup / Export / Reset -->
+            <div class="bg-studio-card border border-studio-border rounded-xl p-5 space-y-3 lg:col-span-2">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="database" class="w-5 h-5 text-emerald-400"></i>
+                <h2 class="text-sm font-semibold text-white">Vault Backup &amp; Data Management</h2>
+              </div>
+              <p class="text-xs text-studio-muted">All metadata, projects, tags, and chat context stay on your device (with uploaded audio blobs stored in IndexedDB). Export a portable JSON snapshot anytime.</p>
+              <div class="flex flex-wrap gap-2.5">
+                <button id="exportJsonBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-studio-elevated hover:bg-zinc-700 border border-studio-border text-xs font-medium text-white transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Vault JSON</span>
+                </button>
+                <label class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-studio-elevated hover:bg-zinc-700 border border-studio-border text-xs font-medium text-white cursor-pointer transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>Import Vault JSON</span>
+                  <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+                <button id="restoreDemoBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-studio-bg hover:bg-red-500/15 border border-studio-border hover:border-red-500/40 text-xs font-medium text-red-400 transition ml-auto">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Restore Sample Library</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-16 left-0 right-0 z-30 glass-panel border-t border-studio-border flex items-center justify-around py-2.5 px-2">
+    <button data-nav="vault" type="button" class="mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="disc-3" class="w-5 h-5"></i>
+      <span>Vault</span>
+    </button>
+    <button data-nav="projects" type="button" class="mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="folders" class="w-5 h-5"></i>
+      <span>Projects</span>
+    </button>
+    <button data-nav="ingest" type="button" class="mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="audio-waveform" class="w-5 h-5"></i>
+      <span>Record</span>
+    </button>
+    <button data-nav="studio" type="button" class="mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+      <span>Tune</span>
+    </button>
+    <button data-nav="knowledge" type="button" class="mnav-btn hidden sm:flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="book-open-text" class="w-5 h-5"></i>
+      <span>Theory</span>
+    </button>
+    <button data-nav="assistant" type="button" class="mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span>AI</span>
+    </button>
+  </nav>
+
+  <!-- Persistent Bottom Audio Player Bar -->
+  <footer class="fixed bottom-0 left-0 right-0 z-40 h-16 glass-panel border-t border-studio-border px-3 lg:px-6 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0 w-1/3">
+      <button id="playerPlayBtn" type="button" class="w-11 h-11 shrink-0 rounded-full bg-white text-black hover:bg-gray-200 flex items-center justify-center transition">
+        <i data-lucide="play" class="w-4 h-4 ml-0.5"></i>
+      </button>
+      <div class="min-w-0">
+        <div id="playerTitle" class="text-xs font-semibold text-white truncate">Select a recording</div>
+        <div id="playerMeta" class="text-[10px] font-mono text-studio-muted truncate">APxTuner ready</div>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col items-center max-w-md gap-1">
+      <div class="w-full flex items-center gap-2">
+        <span id="playerCurrentTime" class="text-[10px] font-mono text-zinc-400 w-9 text-right">0:00</span>
+        <input id="playerScrub" type="range" min="0" max="100" value="0" class="flex-1 h-1 bg-studio-elevated rounded-lg cursor-pointer" />
+        <span id="playerDuration" class="text-[10px] font-mono text-zinc-400 w-9">0:00</span>
+      </div>
+    </div>
+
+    <div class="hidden sm:flex items-center justify-end gap-2.5 w-1/3">
+      <div id="playerEq" class="hidden items-end gap-0.5 h-4 px-1">
+        <span class="w-0.5 bg-red-500 rounded eq-bar-1"></span>
+        <span class="w-0.5 bg-red-500 rounded eq-bar-2"></span>
+        <span class="w-0.5 bg-red-500 rounded eq-bar-3"></span>
+        <span class="w-0.5 bg-red-500 rounded eq-bar-4"></span>
+      </div>
+      <button id="playerAskAiBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-studio-card border border-studio-border hover:border-red-500/50 text-[11px] font-medium text-gray-200 transition">Ask AI</button>
+      <i data-lucide="volume-2" class="w-4 h-4 text-zinc-400"></i>
+      <input id="playerVolume" type="range" min="0" max="1" step="0.05" value="0.8" class="w-20 h-1 bg-studio-elevated rounded-lg cursor-pointer" />
+    </div>
+  </footer>
+
+  <!-- Track Inspector Slide-Over Drawer -->
+  <div id="inspectorOverlay" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex justify-end">
+    <div id="inspectorDrawer" class="w-full max-w-lg bg-studio-surface border-l border-studio-border h-full overflow-y-auto p-5 space-y-5"></div>
+  </div>
+
+  <!-- Talk To AI Voice Modal -->
+  <div id="talkModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-studio-surface border border-studio-border rounded-2xl p-6 text-center space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-mono uppercase tracking-wider text-zinc-400">Voice Studio Assistant</span>
+        <button id="closeTalkModalBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-elevated">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="relative flex items-center justify-center py-6">
+        <div id="talkModalRing1" class="hidden absolute w-28 h-28 rounded-full border border-red-500/50 talk-ring"></div>
+        <button id="talkModalMicBtn" type="button" class="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-red-500 to-red-700 text-white flex items-center justify-center glow-red-strong transition transform active:scale-95">
+          <i data-lucide="mic" class="w-10 h-10"></i>
+        </button>
+      </div>
+      <div class="space-y-1.5">
+        <div id="talkModalStatus" class="text-sm font-semibold text-white">Tap the mic and speak</div>
+        <p id="talkModalTranscript" class="text-xs text-studio-muted min-h-[36px] px-2">Try: "Analyze my dark orchestral project" or "Which Raga matches D minor?"</p>
+      </div>
+      <div class="flex gap-2">
+        <input id="talkFallbackInput" type="text" placeholder="Or type a quick command..." class="flex-1 bg-studio-bg border border-studio-border rounded-xl px-3 py-2 text-xs text-gray-100 placeholder-zinc-500 focus:outline-none focus:border-red-500/70" />
+        <button id="talkFallbackSend" type="button" class="px-4 py-2 rounded-xl bg-white text-black text-xs font-semibold">Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Project Modal -->
+  <div id="newProjectModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-studio-surface border border-studio-border rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">Create New Music Project</h3>
+        <button id="closeProjectModalBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-studio-muted mb-1">Project Name</label>
+          <input id="npName" type="text" placeholder="e.g., Monsoon Broadway Act II" class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-gray-100 focus:outline-none focus:border-red-500/70" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-studio-muted mb-1">Primary Tradition</label>
+            <select id="npTradition" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100 focus:outline-none focus:border-red-500/70">
+              <option>Fusion / Hybrid</option>
+              <option>Western Musical</option>
+              <option>Indian Musical</option>
+              <option>Contemporary / Current</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Target Key / Raga</label>
+            <input id="npKey" type="text" placeholder="e.g., D Minor / Darbari" class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-gray-100 focus:outline-none focus:border-red-500/70" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-studio-muted mb-1">Creative Vision / Arrangement Notes</label>
+          <textarea id="npDesc" rows="3" placeholder="Describe the mood, instruments, story arc, or reference tracks..." class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-gray-100 focus:outline-none focus:border-red-500/70"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelProjectBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs text-zinc-400 hover:text-white">Cancel</button>
+        <button id="confirmProjectBtn" type="button" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Create Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    //  APxTuner — State, IndexedDB, Audio Analyzer & Musicology Engine
+    // =========================================================================
+
+    const STORAGE_KEY = 'apx_apxtuner_state_v1';
+    const API_KEY_STORAGE = 'apx_apxtuner_gemini_key';
+
+    // Core Musical Knowledge Base (Western, Indian, Current, Bridges, Talas)
+    const KNOWLEDGE = {
+      indianRagas: [
+        {
+          name: 'Yaman (Kalyan)', thaat: 'Kalyan', time: 'Evening (6–9 PM)', mood: 'Devotional, Romantic, Heroic',
+          aroha: 'N R G M# D N S\'', avroha: 'S\' N D P M# G R S', vadi: 'G', samvadi: 'N',
+          westernEquiv: 'Lydian Mode', intervals: [0, 2, 4, 6, 7, 9, 11, 12],
+          examples: 'Classic Bollywood romances, evening stage alaaps, grand orchestral swells.'
+        },
+        {
+          name: 'Bhairav', thaat: 'Bhairav', time: 'Dawn (5–8 AM)', mood: 'Solemn, Majestic, Intense',
+          aroha: 'S r G M P d N S\'', avroha: 'S\' N d P M G r S', vadi: 'd', samvadi: 'r',
+          westernEquiv: 'Double Harmonic Major', intervals: [0, 1, 4, 5, 7, 8, 11, 12],
+          examples: 'Epic film intros, solemn theatrical openings, heavy brass/choir fusion.'
+        },
+        {
+          name: 'Darbari Kanada', thaat: 'Asavari', time: 'Late Night (12–3 AM)', mood: 'Dark, Regal, Gravity',
+          aroha: 'S R g M P d n S\'', avroha: 'S\' d n P M P g M R S', vadi: 'R', samvadi: 'P',
+          westernEquiv: 'Natural Minor (Aeolian)', intervals: [0, 2, 3, 5, 7, 8, 10, 12],
+          examples: 'Dark orchestral film scores, villain motifs, intense dramatic ballads.'
+        },
+        {
+          name: 'Bhairavi', thaat: 'Bhairavi', time: 'Morning / Finale', mood: 'Emotional, Pathos, Bittersweet',
+          aroha: 'S r g M P d n S\'', avroha: 'S\' n d P M g r S', vadi: 'M', samvadi: 'S',
+          westernEquiv: 'Phrygian Mode', intervals: [0, 1, 3, 5, 7, 8, 10, 12],
+          examples: 'Concluding theatrical numbers, poignant reprises, flamenco-meets-Indian fusion.'
+        },
+        {
+          name: 'Kafi', thaat: 'Kafi', time: 'Night / Spring', mood: 'Playful, Soulful, Expressive',
+          aroha: 'S R g M P D n S\'', avroha: 'S\' n D P M g R S', vadi: 'P', samvadi: 'S',
+          westernEquiv: 'Dorian Mode', intervals: [0, 2, 3, 5, 7, 9, 10, 12],
+          examples: 'Semi-classical thumri, contemporary indie grooves, funk & jazz fusion.'
+        },
+        {
+          name: 'Desh', thaat: 'Khamaj', time: 'Late Evening / Monsoon', mood: 'Patriotic, Nostalgic, Bright',
+          aroha: 'S R M P N S\'', avroha: 'S\' n D P M G R G N S', vadi: 'R', samvadi: 'P',
+          westernEquiv: 'Mixolydian-leaning', intervals: [0, 2, 5, 7, 11, 12, 10, 9, 7, 5, 4, 2, 0],
+          examples: 'National anthems, breezy folk-pop, celebratory Act I ensemble pieces.'
+        },
+        {
+          name: 'Todi (Miyan ki Todi)', thaat: 'Todi', time: 'Late Morning', mood: 'Deeply Introspective, Tense',
+          aroha: 'S r g M# d N S\'', avroha: 'S\' N d P M# g r S', vadi: 'd', samvadi: 'g',
+          westernEquiv: 'Augmented-2nd Minor variant', intervals: [0, 1, 3, 6, 7, 8, 11, 12],
+          examples: 'Suspenseful cinematic cues, minimalist cello & sarangi textures.'
+        },
+        {
+          name: 'Bilawal', thaat: 'Bilawal', time: 'Morning', mood: 'Pure, Uplifting, Clear',
+          aroha: 'S R G M P D N S\'', avroha: 'S\' N D P M G R S', vadi: 'D', samvadi: 'G',
+          westernEquiv: 'Major Scale (Ionian)', intervals: [0, 2, 4, 5, 7, 9, 11, 12],
+          examples: 'Bright overtures, heroic fanfares, crisp pop toplines.'
+        }
+      ],
+      westernMusicals: [
+        {
+          name: 'I Want Song', act: 'Act I (Early)', function: 'Defines protagonist ambition & emotional arc',
+          form: 'Verse → Building Refrain → Key-Change Climax', tempo: '72–118 BPM',
+          tip: 'Use ascending intervals (4ths/5ths) and a soaring woodwind/string bed underneath vocals.'
+        },
+        {
+          name: 'Overture & Leitmotif', act: 'Pre-Act I', function: 'Previews themes so melodies feel familiar later',
+          form: 'Medley: Theme A (Heroic) → Theme B (Love) → Tension → Full Brass Tutti', tempo: '90–140 BPM',
+          tip: 'Tie a single 3–5 note motif to a character so you can flip it from major to minor when stakes rise.'
+        },
+        {
+          name: 'The 11 O\'Clock Number', act: 'Act II (Late)', function: 'Show-stopping realization before the finale',
+          form: 'Intimate Piano/Vocal → Orchestral Swell → Modulation (+1 or +2 semitones)', tempo: '68–132 BPM',
+          tip: 'Strip instruments back to voice + single cello before exploding into full choir and brass.'
+        },
+        {
+          name: 'Ionian / Major', act: 'Mode', function: 'Triumph, clarity, classic Golden Age Broadway',
+          form: 'Intervals: W-W-H-W-W-W-H', intervals: [0,2,4,5,7,9,11,12],
+          tip: 'Brightest diatonic color; pairs naturally with Bilawal Thaat.'
+        },
+        {
+          name: 'Dorian', act: 'Mode', function: 'Bittersweet drive, rhythmic theater, jazz-pop',
+          form: 'Intervals: W-H-W-W-W-H-W (i – IV)', intervals: [0,2,3,5,7,9,10,12],
+          tip: 'The raised 6th keeps minor grooves feeling kinetic rather than heavy. Mirrors Kafi Thaat.'
+        },
+        {
+          name: 'Phrygian / Dark Cinematic', act: 'Mode', function: 'Suspense, danger, dramatic confrontations',
+          form: 'Intervals: H-W-W-W-H-W-W (i – bII)', intervals: [0,1,3,5,7,8,10,12],
+          tip: 'Lean on the b2 → 1 semitone drop in low brass and violins. Maps closely to Bhairavi.'
+        },
+        {
+          name: 'Lydian', act: 'Mode', function: 'Wonder, floating sci-fi, fantasy film scores',
+          form: 'Intervals: W-W-W-H-W-W-H (I – II)', intervals: [0,2,4,6,7,9,11,12],
+          tip: 'Raised #4 gives instant Spielberg/wonder lift. Identical pitch set to Kalyan/Yaman.'
+        }
+      ],
+      currentForms: [
+        {
+          style: 'Hybrid Dark Orchestral / Trailer', bpm: '90–128 BPM', key: 'D Minor / C Minor',
+          structure: 'Sub-Pulse Intro → Low Strings Ostinato → Heavy Brass Braams → Choir Climax → Tail',
+          arrangement: 'Layer spiccato violins over gritty sub bass, heavy trumpets for the hook, and wide choral pads on the final drop.'
+        },
+        {
+          style: 'Contemporary Indo-Fusion Pop', bpm: '94–112 BPM', key: 'A Minor / E Minor (Kafi or Bhairavi)',
+          structure: 'Alap Vocal Chop → Verse (Acoustic + Percussion) → Pre-Chorus Build → Hook (808 + Tabla/Dholak) → Bridge',
+          arrangement: 'Sidechain the tabla groove gently under modern kicks and mirror the synth lead with a classical ornament (gamak/meend).'
+        },
+        {
+          style: 'Modern Pop / Alt-R&B', bpm: '80–124 BPM', key: 'Relative Minor / Dorian',
+          structure: 'Hook Tease (4–8 bars) → Verse 1 → Pre → Chorus → Verse 2 → Bridge (Strip Down) → Final Chorus',
+          arrangement: 'Keep intros under 8 seconds, automate vocal harmonies on the second half of the chorus, and contrast dry verses with wide choruses.'
+        },
+        {
+          style: 'Amapiano / Afro-Groove Pop', bpm: '110–116 BPM', key: 'Minor 7th / 9th voicings',
+          structure: 'Shaker Bed → Log Drum Entry → Atmospheric Keys → Call & Response Vocal → Breakdown',
+          arrangement: 'Syncopated shaker loops + pitched log-drum basslines carry momentum without busy chords.'
+        },
+        {
+          style: 'Indie Folk / Acoustic Ballad', bpm: '68–92 BPM', key: 'G / D / E Major or Relative Minor',
+          structure: 'Fingerpicked Intro → Intimate Vocal → Harmony Lift → Ambient Swell → Bare Outro',
+          arrangement: 'Leave generous room mics and dynamic breath; bring in cello or soft harmonium only on Verse 2.'
+        }
+      ],
+      talas: [
+        { name: 'Teental', beats: 16, pattern: '4 + 4 + 4 + 4', accent: [0, 4, 12], feel: 'Classical core cycle, grand & balanced', bpm: 120 },
+        { name: 'Dadra', beats: 6, pattern: '3 + 3', accent: [0], feel: 'Waltz-like swing, ghazals & folk', bpm: 130 },
+        { name: 'Keherwa', beats: 8, pattern: '4 + 4', accent: [0], feel: 'Driving Bollywood & pop foundation', bpm: 112 },
+        { name: 'Rupak', beats: 7, pattern: '3 + 2 + 2', accent: [0, 3, 5], feel: 'Asymmetric, hauntingly modern', bpm: 108 },
+        { name: 'Jhaptaal', beats: 10, pattern: '2 + 3 + 2 + 3', accent: [0, 2, 7], feel: 'Poetic, flowing cinematic pulse', bpm: 100 },
+        { name: 'Adi Tala (Carnatic)', beats: 8, pattern: '4 + 2 + 2', accent: [0, 4, 6], feel: 'Crisp South Indian concert backbone', bpm: 118 }
+      ]
+    };
+
+    const CHROMA_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const KEY_TO_RAGA = {
+      'C Minor': 'Darbari Kanada', 'D Minor': 'Darbari Kanada / Bhairavi', 'E Minor': 'Kafi / Dorian',
+      'F Minor': 'Asavari', 'G Minor': 'Darbari Kanada', 'A Minor': 'Asavari / Kafi',
+      'B Minor': 'Asavari', 'C Major': 'Bilawal', 'D Major': 'Bilawal / Khamaj',
+      'E Major': 'Yaman (Lydian feel)', 'F Major': 'Yaman / Kalyan', 'G Major': 'Desh / Bilawal',
+      'A Major': 'Bilawal', 'C# Minor': 'Bhairavi', 'F# Minor': 'Todi / Asavari'
+    };
+
+    // Starter Demo State (realistic, clearly tagged as sample/demo synth tracks)
+    function createDefaultState() {
+      return {
+        projects: [
+          {
+            id: 'proj-obsidian',
+            name: 'Obsidian Overture',
+            tradition: 'Fusion / Hybrid',
+            targetKey: 'D Minor / Darbari',
+            description: 'Dark orchestral suite blending heavy trumpets, solo violin swells, and choir with Indian classical gravity.',
+            createdAt: '2026-12-18'
+          },
+          {
+            id: 'proj-monsoon',
+            name: 'Monsoon Stage Musical',
+            tradition: 'Indian Musical',
+            targetKey: 'G Major / Desh',
+            description: 'Act I & II theatrical numbers connecting Hindustani Ragas (Yaman, Desh, Bhairavi) to modern Broadway pacing.',
+            createdAt: '2026-12-20'
+          },
+          {
+            id: 'proj-midnight',
+            name: 'Midnight Contemporary',
+            tradition: 'Contemporary / Current',
+            targetKey: 'E Minor / Kafi',
+            description: 'Modern pop, Indo-fusion beats, and late-night vocal toplines designed for quick streaming hooks.',
+            createdAt: '2026-12-24'
+          }
+        ],
+        tracks: [
+          {
+            id: 'trk-1',
+            title: 'Crimson Brass & Choir Sketch',
+            projectId: 'proj-obsidian',
+            tradition: 'Western Musical',
+            genre: 'Dark Orchestral',
+            mood: 'Epic / Intense',
+            key: 'D Minor',
+            raga: 'Darbari Kanada',
+            bpm: 96,
+            duration: 138,
+            energy: 86,
+            brightness: 62,
+            notes: 'Heavy trumpet fanfare at 0:42. Layer low cello ostinato underneath before choir entry.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-24T19:10:00Z',
+            waveform: [22,38,54,49,68,84,91,77,60,82,95,88,72,58,64,79,92,85,74,51,44,61,76,89,69,48,35,28],
+            checklist: [
+              { text: 'Tighten brass attack quantization', done: true },
+              { text: 'Double main motif with solo violin octave up', done: false },
+              { text: 'Add choir crescendo into bar 33', done: false }
+            ],
+            synthNotes: [293.66, 349.23, 440.0, 392.0, 349.23, 329.63, 293.66]
+          },
+          {
+            id: 'trk-2',
+            title: 'Twilight Yaman Alaap Idea',
+            projectId: 'proj-monsoon',
+            tradition: 'Indian Musical',
+            genre: 'Hindustani Classical',
+            mood: 'Romantic / Atmospheric',
+            key: 'F Major',
+            raga: 'Yaman (Kalyan)',
+            bpm: 74,
+            duration: 164,
+            energy: 42,
+            brightness: 74,
+            notes: 'Unmetered opening vocal sketch emphasizing Ga and Ni. Ideal lead-in to Act I duet.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-23T14:25:00Z',
+            waveform: [15,24,31,42,38,48,55,44,35,51,60,49,38,42,57,63,52,40,34,46,39,28,22,19,26,33,24,14],
+            checklist: [
+              { text: 'Record clean tanpura drone reference', done: true },
+              { text: 'Resolve into Keherwa 8-beat groove at 1:10', done: false }
+            ],
+            synthNotes: [349.23, 392.0, 440.0, 493.88, 523.25, 587.33, 659.25]
+          },
+          {
+            id: 'trk-3',
+            title: 'Act I "Want" Motif (Stage Piano)',
+            projectId: 'proj-monsoon',
+            tradition: 'Western Musical',
+            genre: 'Broadway / Theater',
+            mood: 'Hopeful / Uplifting',
+            key: 'G Major',
+            raga: 'Desh / Bilawal',
+            bpm: 112,
+            duration: 121,
+            energy: 68,
+            brightness: 79,
+            notes: 'Rising fifth leap on chorus opening. Modulate up a whole step for final reprise.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-22T11:05:00Z',
+            waveform: [28,35,44,56,62,59,68,74,66,54,70,82,78,64,58,72,88,92,84,76,65,71,86,90,77,60,42,30],
+            checklist: [
+              { text: 'Add flute counter-melody in Verse 2', done: false },
+              { text: 'Confirm vocal belt range on bridge', done: true }
+            ],
+            synthNotes: [392.0, 493.88, 587.33, 523.25, 493.88, 440.0, 392.0]
+          },
+          {
+            id: 'trk-4',
+            title: 'Neon Tabla & 808 Groove',
+            projectId: 'proj-midnight',
+            tradition: 'Contemporary / Current',
+            genre: 'Indo-Fusion Pop',
+            mood: 'Energetic / Groovy',
+            key: 'E Minor',
+            raga: 'Kafi (Dorian)',
+            bpm: 108,
+            duration: 104,
+            energy: 82,
+            brightness: 68,
+            notes: 'Syncopated Keherwa tabla pattern sidechained to modern sub 808. Ready for topline.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-25T21:40:00Z',
+            waveform: [40,78,52,85,45,88,50,82,42,76,55,90,48,84,56,92,44,86,52,88,47,80,50,74,38,65,42,24],
+            checklist: [
+              { text: 'Carve 120–200 Hz out of tabla for clean 808', done: true },
+              { text: 'Add vocal chop pre-chorus riser', done: false }
+            ],
+            synthNotes: [329.63, 392.0, 440.0, 493.88, 440.0, 392.0, 329.63]
+          },
+          {
+            id: 'trk-5',
+            title: 'Midnight Bhairavi Finale Draft',
+            projectId: 'proj-obsidian',
+            tradition: 'Indian Musical',
+            genre: 'Film Score',
+            mood: 'Dark / Emotional',
+            key: 'D Minor',
+            raga: 'Bhairavi',
+            bpm: 80,
+            duration: 192,
+            energy: 56,
+            brightness: 41,
+            notes: 'Emotional closing reprise using Komal Rishabh (Eb) tension into full string fade.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-21T08:15:00Z',
+            waveform: [18,22,29,34,46,52,61,68,72,64,58,49,54,66,78,84,76,65,55,48,42,36,28,22,18,15,12,10],
+            checklist: [
+              { text: 'Blend cello drone with low bansuri', done: false },
+              { text: 'Test reverb tail for smooth album ending', done: true }
+            ],
+            synthNotes: [293.66, 311.13, 349.23, 392.0, 440.0, 349.23, 311.13, 293.66]
+          },
+          {
+            id: 'trk-6',
+            title: 'Rupak 7/8 Indie Beat Sketch',
+            projectId: 'proj-midnight',
+            tradition: 'Contemporary / Current',
+            genre: 'Indie / Alt-Pop',
+            mood: 'Atmospheric / Introspective',
+            key: 'A Minor',
+            raga: 'Asavari',
+            bpm: 102,
+            duration: 116,
+            energy: 59,
+            brightness: 58,
+            notes: 'Unusual 3+2+2 asymmetric groove giving an indie track fresh forward motion.',
+            sourceType: 'demo',
+            dateAdded: '2026-12-26T06:00:00Z',
+            waveform: [30,45,35,62,40,70,48,55,42,68,38,74,45,60,36,66,44,72,50,58,40,62,34,54,28,44,24,18],
+            checklist: [
+              { text: 'Record electric piano Rhodes chords', done: false }
+            ],
+            synthNotes: [220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 220.0]
+          }
+        ],
+        chat: [
+          {
+            role: 'assistant',
+            text: 'Welcome to **APxTuner**. I can listen to your uploaded or recorded audio, sort it automatically by genre/BPM/key/raga, and help arrange across **Western musicals**, **Indian musicals**, and **current song styles**. Tap **Talk** or ask about any project below.'
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let activeView = 'vault';
+    let activeTraditionFilter = 'All';
+    let activeKnowledgeTab = 'indian';
+    let selectedProjectId = null;
+    let voiceRepliesEnabled = false;
+    let currentTrackId = null;
+    let isPlaying = false;
+    let audioEl = new Audio();
+    let synthInterval = null;
+    let synthElapsed = 0;
+    let audioCtx = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordTimer = null;
+    let recordSeconds = 0;
+    let liveAnimFrame = null;
+    let genreChartInstance = null;
+    let scatterChartInstance = null;
+    let talaInterval = null;
+    let activeTalaName = null;
+    let recognition = null;
+    let isListeningVoice = false;
+
+    // IndexedDB helper for persisting uploaded audio blobs
+    const DB_NAME = 'apxtuner_audio_db';
+    const STORE_NAME = 'blobs';
+    function openAudioDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function saveAudioBlob(id, blob) {
+      try {
+        const db = await openAudioDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(blob, id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch {
+        return false;
+      }
+    }
+    async function getAudioBlob(id) {
+      try {
+        const db = await openAudioDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tracks) && Array.isArray(parsed.projects)) {
+            return parsed;
+          }
+        }
+      } catch {}
+      return createDefaultState();
+    }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r.toString().padStart(2, '0')}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      const color = type === 'error' ? 'border-red-500/60 bg-red-950/90 text-red-100'
+        : type === 'success' ? 'border-emerald-500/60 bg-emerald-950/90 text-emerald-100'
+        : 'border-studio-border bg-studio-elevated/95 text-gray-100';
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${color}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(-6px)';
+        setTimeout(() => div.remove(), 220);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderMarkdownLite(text) {
+      return escapeHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+        .replace(/\n/g, '<br/>');
+    }
+
+    // =========================================================================
+    //  Navigation
+    // =========================================================================
+    const VIEW_META = {
+      vault: ['Audio Vault', 'Auto-sorted recordings across Western, Indian & Contemporary traditions'],
+      projects: ['Projects', 'Arrangement arcs, key/raga cohesion & creative context'],
+      ingest: ['Record & Auto-Sort', 'Real-time Web Audio analysis, BPM/key/raga estimation & smart sorting'],
+      studio: ['Tune & Fix', 'Clean mumblings, pitch-correct & complete songs'],
+      knowledge: ['Music Knowledge', 'Western Musicals, Indian Ragas/Talas, Current Song Forms & Synthesis Lab'],
+      assistant: ['AI Arranger', 'Project-aware assistant with voice Talk-To mode'],
+      settings: ['Install & Settings', 'Open-source PWA setup, optional Gemini key & JSON vault backup']
+    };
+
+    function switchView(view) {
+      activeView = view;
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`view-${view}`);
+      if (target) target.classList.remove('hidden');
+
+      const [title, sub] = VIEW_META[view] || ['APxTuner', ''];
+      document.getElementById('pageTitle').textContent = title;
+      document.getElementById('pageSubtitle').textContent = sub;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === view;
+        btn.className = `nav-btn w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition ${
+          isActive ? 'bg-red-500/15 text-white border border-red-500/30' : 'text-studio-muted hover:text-white hover:bg-studio-elevated border border-transparent'
+        }`;
+      });
+      document.querySelectorAll('.mnav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === view;
+        btn.className = `mnav-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium ${
+          isActive ? 'text-red-400' : 'text-zinc-400'
+        }`;
+      });
+
+      if (view === 'vault') { renderVault(); }
+      if (view === 'projects') { renderProjects(); }
+      if (view === 'ingest') { populateProjectSelects(); }
+      if (view === 'studio') { renderStudioView(); }
+      if (view === 'knowledge') { renderKnowledge(); }
+      if (view === 'assistant') { renderAssistant(); }
+      if (view === 'settings') { refreshSettingsUI(); }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    //  Web Audio Auto-Analyzer (Real client-side listening & sorting)
+    // =========================================================================
+    async function analyzeAudioBlob(blob, fallbackTitle) {
+      const ctx = getAudioCtx();
+      let arrayBuf;
+      try {
+        arrayBuf = await blob.arrayBuffer();
+      } catch {
+        arrayBuf = null;
+      }
+
+      if (!ctx || !arrayBuf) {
+        return heuristicFallbackAnalysis(fallbackTitle, 90);
+      }
+
+      try {
+        const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
+        const channel = audioBuf.getChannelData(0);
+        const sampleRate = audioBuf.sampleRate;
+        const duration = audioBuf.duration;
+
+        // 1. Waveform (28 bars) & RMS Energy
+        const barCount = 28;
+        const blockSize = Math.max(1, Math.floor(channel.length / barCount));
+        const waveform = [];
+        let rmsSum = 0;
+        let maxPeak = 0.001;
+        for (let i = 0; i < barCount; i++) {
+          let sumSq = 0;
+          const start = i * blockSize;
+          for (let j = 0; j < blockSize && start + j < channel.length; j += 8) {
+            const v = channel[start + j];
+            sumSq += v * v;
+            if (Math.abs(v) > maxPeak) maxPeak = Math.abs(v);
+          }
+          const rms = Math.sqrt(sumSq / Math.max(1, blockSize / 8));
+          rmsSum += rms;
+          waveform.push(rms);
+        }
+        const maxBar = Math.max(...waveform, 0.001);
+        const normWave = waveform.map(v => Math.max(10, Math.min(98, Math.round((v / maxBar) * 95))));
+        const avgRms = rmsSum / barCount;
+        const energy = Math.max(15, Math.min(98, Math.round((avgRms / 0.28) * 100)));
+
+        // 2. Zero-Crossing Rate (brightness proxy)
+        let crossings = 0;
+        const sampleLimit = Math.min(channel.length, sampleRate * 15);
+        for (let i = 1; i < sampleLimit; i += 2) {
+          if ((channel[i - 1] >= 0 && channel[i] < 0) || (channel[i - 1] < 0 && channel[i] >= 0)) crossings++;
+        }
+        const zcr = crossings / Math.max(1, sampleLimit / 2);
+        const brightness = Math.max(18, Math.min(96, Math.round(zcr * 650)));
+
+        // 3. BPM Estimation via Energy Envelope Peaks
+        const envWin = Math.floor(sampleRate * 0.05); // 50ms windows
+        const envCount = Math.min(400, Math.floor(channel.length / envWin));
+        const env = [];
+        for (let i = 0; i < envCount; i++) {
+          let s = 0;
+          const st = i * envWin;
+          for (let j = 0; j < envWin; j += 16) s += Math.abs(channel[st + j] || 0);
+          env.push(s / (envWin / 16));
+        }
+        const meanEnv = env.reduce((a, b) => a + b, 0) / Math.max(1, env.length);
+        const peaks = [];
+        for (let i = 1; i < env.length - 1; i++) {
+          if (env[i] > meanEnv * 1.28 && env[i] >= env[i - 1] && env[i] >= env[i + 1]) {
+            if (!peaks.length || i - peaks[peaks.length - 1] >= 6) peaks.push(i);
+          }
+        }
+        let bpm = 104;
+        if (peaks.length >= 3) {
+          const diffs = [];
+          for (let i = 1; i < peaks.length; i++) diffs.push((peaks[i] - peaks[i - 1]) * 0.05);
+          diffs.sort((a, b) => a - b);
+          const med = diffs[Math.floor(diffs.length / 2)];
+          if (med > 0) {
+            let est = 60 / med;
+            while (est < 68) est *= 2;
+            while (est > 165) est /= 2;
+            bpm = Math.round(est);
+          }
+        }
+
+        // 4. Lightweight Pitch-Class Estimation via Autocorrelation frames
+        const chroma = new Array(12).fill(0);
+        const frameSize = 2048;
+        const hop = Math.max(frameSize, Math.floor(channel.length / 18));
+        for (let pos = 0; pos + frameSize < channel.length; pos += hop) {
+          const freq = estimatePitchACF(channel, pos, frameSize, sampleRate);
+          if (freq > 65 && freq < 1100) {
+            const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+            const pc = ((midi % 12) + 12) % 12;
+            chroma[pc] += 1;
+          }
+        }
+        let bestPc = 0;
+        for (let i = 1; i < 12; i++) if (chroma[i] > chroma[bestPc]) bestPc = i;
+        const hasTonic = chroma[bestPc] > 0;
+        const thirdMajor = hasTonic ? chroma[(bestPc + 4) % 12] : 0;
+        const thirdMinor = hasTonic ? chroma[(bestPc + 3) % 12] : 0;
+        const isMinor = thirdMinor >= thirdMajor;
+        const rootName = hasTonic ? CHROMA_NAMES[bestPc] : 'D';
+        const key = `${rootName} ${isMinor ? 'Minor' : 'Major'}`;
+        const raga = KEY_TO_RAGA[key] || (isMinor ? 'Darbari Kanada / Bhairavi' : 'Yaman / Bilawal');
+
+        // 5. Intelligent Genre, Tradition & Mood Classification
+        const { genre, tradition, mood } = classifyTrack(fallbackTitle, bpm, energy, brightness, isMinor);
+
+        // 6. Pick best matching project
+        const recommendedProjectId = recommendProject(tradition, genre, energy);
+
+        return {
+          duration: Math.round(duration),
+          bpm,
+          energy,
+          brightness,
+          key,
+          raga,
+          genre,
+          tradition,
+          mood,
+          waveform: normWave,
+          sampleRate,
+          channels: audioBuf.numberOfChannels,
+          recommendedProjectId,
+          rationale: `Detected ${bpm} BPM pulse, ${energy}% energy, ${brightness}% spectral brightness, and dominant pitch center ${rootName} (${isMinor ? 'minor' : 'major'} leaning → ${raga}). Sorted into ${tradition} / ${genre}.`
+        };
+      } catch {
+        return heuristicFallbackAnalysis(fallbackTitle, 90);
+      }
+    }
+
+    function estimatePitchACF(buf, offset, size, sr) {
+      let maxCorr = 0;
+      let bestLag = -1;
+      const minLag = Math.floor(sr / 900);
+      const maxLag = Math.floor(sr / 75);
+      for (let lag = minLag; lag < maxLag && lag < size / 2; lag++) {
+        let corr = 0;
+        for (let i = 0; i < size / 2; i += 2) {
+          corr += buf[offset + i] * buf[offset + i + lag];
+        }
+        if (corr > maxCorr) {
+          maxCorr = corr;
+          bestLag = lag;
+        }
+      }
+      return bestLag > 0 && maxCorr > 0.5 ? sr / bestLag : 0;
+    }
+
+    function classifyTrack(title, bpm, energy, brightness, isMinor) {
+      const t = (title || '').toLowerCase();
+      if (/raga|yaman|bhairav|darbari|kafi|todi|desh|tabla|sitar|bansuri|alaap|bandish|thumri|natya|carnatic/.test(t)) {
+        return {
+          tradition: 'Indian Musical',
+          genre: /tabla|dhol|fusion|pop/.test(t) ? 'Indo-Fusion Pop' : 'Hindustani Classical',
+          mood: energy > 70 ? 'Energetic / Festive' : isMinor ? 'Deep / Emotional' : 'Romantic / Atmospheric'
+        };
+      }
+      if (/broadway|musical|act|overture|aria|duet|theatre|theater|reprise|choir|orchestr|violin|trumpet|brass|cinematic|score/.test(t)) {
+        return {
+          tradition: 'Western Musical',
+          genre: /orchestr|violin|trumpet|brass|score|dark|crimson/.test(t) ? 'Dark Orchestral' : 'Broadway / Theater',
+          mood: isMinor ? 'Epic / Intense' : 'Hopeful / Uplifting'
+        };
+      }
+      if (/808|trap|hip|rap|beat|amapiano|afro|synth|pop|indie|lofi|lo-fi|hook|verse/.test(t)) {
+        return {
+          tradition: 'Contemporary / Current',
+          genre: /808|trap|hip/.test(t) ? 'Hip-Hop / Trap' : /indie|lofi/.test(t) ? 'Indie / Alt-Pop' : 'Modern Pop',
+          mood: energy > 72 ? 'Energetic / Groovy' : 'Chill / Late-Night'
+        };
+      }
+      // Audio-feature classification when filename gives no hint
+      if (energy >= 74 && isMinor) return { tradition: 'Western Musical', genre: 'Dark Orchestral', mood: 'Epic / Intense' };
+      if (energy >= 70 && !isMinor) return { tradition: 'Contemporary / Current', genre: 'Modern Pop', mood: 'Energetic / Groovy' };
+      if (bpm <= 84 && isMinor) return { tradition: 'Indian Musical', genre: 'Film Score', mood: 'Dark / Emotional' };
+      if (brightness >= 68) return { tradition: 'Indian Musical', genre: 'Hindustani Classical', mood: 'Atmospheric / Melodic' };
+      return { tradition: 'Contemporary / Current', genre: 'Indie / Alt-Pop', mood: 'Introspective / Warm' };
+    }
+
+    function recommendProject(tradition, genre, energy) {
+      const matchTrad = state.projects.find(p => p.tradition === tradition);
+      if (matchTrad) return matchTrad.id;
+      if (genre.includes('Orchestral') || energy > 75) return state.projects[0]?.id || 'proj-obsidian';
+      return state.projects[0]?.id || '';
+    }
+
+    function heuristicFallbackAnalysis(title, duration) {
+      const c = classifyTrack(title, 100, 62, 60, true);
+      return {
+        duration, bpm: 100, energy: 62, brightness: 60,
+        key: 'D Minor', raga: 'Darbari Kanada',
+        ...c,
+        waveform: Array.from({ length: 28 }, (_, i) => Math.round(25 + Math.abs(Math.sin(i * 0.5)) * 60)),
+        recommendedProjectId: recommendProject(c.tradition, c.genre, 62),
+        rationale: `Classified from title/metadata profile into ${c.tradition} / ${c.genre}.`
+      };
+    }
+
+    // =========================================================================
+    //  Vault Rendering
+    // =========================================================================
+    function getFilteredTracks() {
+      const q = (document.getElementById('globalSearch')?.value || document.getElementById('mobileSearch')?.value || '').trim().toLowerCase();
+      const proj = document.getElementById('filterProject')?.value || 'all';
+      const genre = document.getElementById('filterGenre')?.value || 'all';
+      const mood = document.getElementById('filterMood')?.value || 'all';
+      const sortBy = document.getElementById('sortSelect')?.value || 'newest';
+
+      let list = state.tracks.filter(t => {
+        if (activeTraditionFilter !== 'All' && t.tradition !== activeTraditionFilter) return false;
+        if (proj !== 'all' && t.projectId !== proj) return false;
+        if (genre !== 'all' && t.genre !== genre) return false;
+        if (mood !== 'all' && t.mood !== mood) return false;
+        if (q) {
+          const hay = `${t.title} ${t.genre} ${t.tradition} ${t.key} ${t.raga} ${t.mood} ${t.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sortBy === 'bpm_asc') return (a.bpm || 0) - (b.bpm || 0);
+        if (sortBy === 'bpm_desc') return (b.bpm || 0) - (a.bpm || 0);
+        if (sortBy === 'energy_desc') return (b.energy || 0) - (a.energy || 0);
+        if (sortBy === 'genre') return (a.genre || '').localeCompare(b.genre || '');
+        if (sortBy === 'key') return (a.key || '').localeCompare(b.key || '');
+        if (sortBy === 'duration_desc') return (b.duration || 0) - (a.duration || 0);
+        return new Date(b.dateAdded || 0) - new Date(a.dateAdded || 0);
+      });
+      return list;
+    }
+
+    function badgeClassForTradition(trad) {
+      if (trad === 'Indian Musical') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+      if (trad === 'Western Musical') return 'bg-red-500/15 text-red-300 border-red-500/30';
+      if (trad === 'Contemporary / Current') return 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+    }
+
+    function populateFilterSelects() {
+      const projSel = document.getElementById('filterProject');
+      const curProj = projSel.value || 'all';
+      projSel.innerHTML = `<option value="all">All Projects</option>` + state.projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      projSel.value = [...projSel.options].some(o => o.value === curProj) ? curProj : 'all';
+
+      const genres = [...new Set(state.tracks.map(t => t.genre))].sort();
+      const gSel = document.getElementById('filterGenre');
+      const curG = gSel.value || 'all';
+      gSel.innerHTML = `<option value="all">All Genres</option>` + genres.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+      gSel.value = [...gSel.options].some(o => o.value === curG) ? curG : 'all';
+
+      const moods = [...new Set(state.tracks.map(t => t.mood))].sort();
+      const mSel = document.getElementById('filterMood');
+      const curM = mSel.value || 'all';
+      mSel.innerHTML = `<option value="all">All Moods</option>` + moods.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      mSel.value = [...mSel.options].some(o => o.value === curM) ? curM : 'all';
+    }
+
+    function renderSidebarMeta() {
+      document.getElementById('sidebarTrackCount').textContent = state.tracks.length;
+      document.getElementById('sidebarProjectCount').textContent = state.projects.length;
+      const listEl = document.getElementById('sidebarProjectList');
+      listEl.innerHTML = state.projects.map(p => {
+        const count = state.tracks.filter(t => t.projectId === p.id).length;
+        return `<button type="button" data-quick-proj="${p.id}" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-studio-elevated transition">
+          <span class="truncate">${escapeHtml(p.name)}</span>
+          <span class="font-mono text-[10px] text-zinc-500 ml-2">${count}</span>
+        </button>`;
+      }).join('');
+      listEl.querySelectorAll('[data-quick-proj]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('filterProject').value = btn.dataset.quickProj;
+          switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        });
+      });
+    }
+
+    function renderVault() {
+      renderSidebarMeta();
+      populateFilterSelects();
+
+      // KPIs
+      const totalDur = state.tracks.reduce((a, b) => a + (b.duration || 0), 0);
+      const trads = new Set(state.tracks.map(t => t.tradition)).size;
+      const bpms = state.tracks.map(t => t.bpm || 0).filter(Boolean);
+      const avgBpm = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : 0;
+      document.getElementById('kpiTotalTracks').textContent = state.tracks.length;
+      document.getElementById('kpiTotalDuration').textContent = `${formatTime(totalDur)} total`;
+      document.getElementById('kpiTraditions').textContent = trads;
+      document.getElementById('kpiAvgBpm').innerHTML = `${avgBpm} <span class="text-xs font-normal text-zinc-500">BPM</span>`;
+      document.getElementById('kpiBpmRange').textContent = bpms.length ? `${Math.min(...bpms)}–${Math.max(...bpms)} range` : '-- range';
+      document.getElementById('kpiProjects').textContent = state.projects.length;
+
+      // Tradition Pills
+      const traditions = ['All', 'Western Musical', 'Indian Musical', 'Contemporary / Current'];
+      const pills = document.getElementById('traditionPills');
+      pills.innerHTML = traditions.map(tr => {
+        const active = activeTraditionFilter === tr;
+        return `<button type="button" data-trad="${tr}" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${
+          active ? 'bg-red-600/20 text-red-200 border-red-500/50' : 'bg-studio-bg text-zinc-400 border-studio-border hover:text-white'
+        }">${tr === 'Contemporary / Current' ? 'Current / Pop' : tr}</button>`;
+      }).join('');
+      pills.querySelectorAll('[data-trad]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTraditionFilter = btn.dataset.trad;
+          renderVault();
+        });
+      });
+
+      // Track Cards
+      const filtered = getFilteredTracks();
+      const container = document.getElementById('tracksContainer');
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-studio-card border border-studio-border rounded-xl p-10 text-center space-y-2">
+          <p class="text-sm font-medium text-gray-200">No recordings match your filters</p>
+          <p class="text-xs text-studio-muted">Try clearing filters or record/upload a new track in Record &amp; Auto-Sort.</p>
+        </div>`;
+      } else {
+        container.innerHTML = filtered.map(t => {
+          const proj = state.projects.find(p => p.id === t.projectId);
+          const active = currentTrackId === t.id && isPlaying;
+          const bars = (t.waveform || []).slice(0, 24).map(h =>
+            `<span class="wave-bar w-1 rounded-full ${active ? 'bg-red-500' : 'bg-zinc-700'}" style="height:${Math.max(14, h)}%"></span>`
+          ).join('');
+          return `<div class="bg-studio-card hover:bg-studio-elevated/70 border ${active ? 'border-red-500/60 glow-red' : 'border-studio-border'} rounded-xl p-3.5 transition flex flex-col sm:flex-row sm:items-center gap-3.5">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <button type="button" data-play="${t.id}" class="w-12 h-12 shrink-0 rounded-full ${active ? 'bg-red-600 text-white' : 'bg-studio-elevated text-white hover:bg-red-600'} flex items-center justify-center transition">
+                <i data-lucide="${active ? 'pause' : 'play'}" class="w-5 h-5 ${active ? '' : 'ml-0.5'}"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" data-inspect="${t.id}" class="text-sm font-semibold text-white hover:text-red-400 truncate text-left transition">${escapeHtml(t.title)}</button>
+                  ${t.sourceType === 'demo' ? '<span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">Sample</span>' : '<span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Saved</span>'}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span class="text-[10px] font-medium px-2 py-0.5 rounded-full border ${badgeClassForTradition(t.tradition)}">${escapeHtml(t.genre)}</span>
+                  <span class="text-[10px] font-mono text-zinc-400 bg-studio-bg px-2 py-0.5 rounded border border-studio-border">${escapeHtml(t.key)} · ${escapeHtml(t.raga)}</span>
+                  <span class="text-[10px] font-mono text-zinc-400">${t.bpm} BPM</span>
+                  <span class="text-[10px] text-zinc-500 hidden md:inline">· ${escapeHtml(proj?.name || 'Unassigned')}</span>
+                </div>
+              </div>
+            </div>
+            <div class="hidden xl:flex items-center gap-0.5 h-8 px-2">${bars}</div>
+            <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 pt-2 sm:pt-0 border-t sm:border-0 border-studio-border/50">
+              <div class="flex items-center gap-2">
+                <div class="text-right">
+                  <div class="text-[10px] text-zinc-500 uppercase">Energy</div>
+                  <div class="text-xs font-mono text-gray-200">${t.energy}%</div>
+                </div>
+                <div class="text-right pl-2 border-l border-studio-border">
+                  <div class="text-[10px] text-zinc-500 uppercase">Length</div>
+                  <div class="text-xs font-mono text-gray-200">${formatTime(t.duration)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-tune="${t.id}" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/35 text-xs font-medium text-emerald-300 transition">Tune</button>
+                <button type="button" data-inspect="${t.id}" class="px-3 py-2 rounded-xl bg-studio-bg hover:bg-studio-elevated border border-studio-border text-xs font-medium text-gray-200 transition">Info</button>
+                <button type="button" data-delete="${t.id}" class="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition" title="Delete track">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+
+        container.querySelectorAll('[data-play]').forEach(btn => btn.addEventListener('click', () => togglePlayTrack(btn.dataset.play)));
+        container.querySelectorAll('[data-inspect]').forEach(btn => btn.addEventListener('click', () => openInspector(btn.dataset.inspect)));
+        container.querySelectorAll('[data-tune]').forEach(btn => btn.addEventListener('click', () => { studioTrackId = btn.dataset.tune; switchView('studio'); }));
+        container.querySelectorAll('[data-delete]').forEach(btn => btn.addEventListener('click', () => deleteTrack(btn.dataset.delete)));
+      }
+
+      renderCharts();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCharts() {
+      if (!window.Chart) return;
+      const gCounts = {};
+      state.tracks.forEach(t => { gCounts[t.genre] = (gCounts[t.genre] || 0) + 1; });
+      const labels = Object.keys(gCounts);
+      const data = Object.values(gCounts);
+
+      const gCanvas = document.getElementById('genreChart');
+      if (genreChartInstance) genreChartInstance.destroy();
+      if (gCanvas) {
+        genreChartInstance = new Chart(gCanvas, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data,
+              backgroundColor: ['#ef4444', '#f59e0b', '#06b6d4', '#10b981', '#8b5cf6', '#ec4899', '#64748b'],
+              borderColor: '#16161d',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'right', labels: { color: '#d4d4d8', font: { size: 11 }, boxWidth: 12 } }
+            }
+          }
+        });
+      }
+
+      const sCanvas = document.getElementById('energyScatterChart');
+      if (scatterChartInstance) scatterChartInstance.destroy();
+      if (sCanvas) {
+        const pts = state.tracks.map(t => ({ x: t.bpm, y: t.energy, title: t.title, trad: t.tradition }));
+        scatterChartInstance = new Chart(sCanvas, {
+          type: 'scatter',
+          data: {
+            datasets: [{
+              label: 'Recordings',
+              data: pts,
+              backgroundColor: pts.map(p => p.trad === 'Indian Musical' ? '#f59e0b' : p.trad === 'Western Musical' ? '#ef4444' : '#06b6d4'),
+              pointRadius: 7,
+              pointHoverRadius: 9
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { title: { display: true, text: 'Tempo (BPM)', color: '#a1a1aa' }, ticks: { color: '#a1a1aa' }, grid: { color: '#272732' } },
+              y: { title: { display: true, text: 'Energy (%)', color: '#a1a1aa' }, min: 0, max: 100, ticks: { color: '#a1a1aa' }, grid: { color: '#272732' } }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.raw.title}: ${ctx.raw.x} BPM, ${ctx.raw.y}% energy`
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function deleteTrack(id) {
+      if (currentTrackId === id) stopPlayback();
+      state.tracks = state.tracks.filter(t => t.id !== id);
+      saveState();
+      renderVault();
+      showToast('Recording removed from vault.');
+    }
+
+    // =========================================================================
+    //  Projects View
+    // =========================================================================
+    function renderProjects() {
+      const grid = document.getElementById('projectsGrid');
+      grid.innerHTML = state.projects.map(p => {
+        const trks = state.tracks.filter(t => t.projectId === p.id);
+        const avgBpm = trks.length ? Math.round(trks.reduce((a, b) => a + b.bpm, 0) / trks.length) : 0;
+        const totalSec = trks.reduce((a, b) => a + b.duration, 0);
+        const isSel = selectedProjectId === p.id;
+        return `<div class="bg-studio-card border ${isSel ? 'border-red-500/60 glow-red' : 'border-studio-border'} rounded-xl p-5 flex flex-col gap-3 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">${escapeHtml(p.name)}</h3>
+              <span class="inline-block mt-1 text-[10px] font-medium px-2 py-0.5 rounded-full border ${badgeClassForTradition(p.tradition)}">${escapeHtml(p.tradition)}</span>
+            </div>
+            <span class="text-[10px] font-mono text-zinc-400 bg-studio-bg px-2 py-1 rounded border border-studio-border">${escapeHtml(p.targetKey || 'Open Key')}</span>
+          </div>
+          <p class="text-xs text-studio-muted leading-relaxed flex-1">${escapeHtml(p.description)}</p>
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-studio-border/60 text-center">
+            <div><div class="text-xs font-mono font-semibold text-white">${trks.length}</div><div class="text-[10px] text-zinc-500">Tracks</div></div>
+            <div><div class="text-xs font-mono font-semibold text-white">${avgBpm}</div><div class="text-[10px] text-zinc-500">Avg BPM</div></div>
+            <div><div class="text-xs font-mono font-semibold text-white">${formatTime(totalSec)}</div><div class="text-[10px] text-zinc-500">Runtime</div></div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" data-open-proj="${p.id}" class="flex-1 px-3 py-1.5 rounded-lg bg-studio-elevated hover:bg-zinc-700 text-xs font-medium text-white transition">Open Arc</button>
+            <button type="button" data-ask-proj="${p.id}" class="px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-xs font-medium text-red-300 transition">Ask AI</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      grid.querySelectorAll('[data-open-proj]').forEach(b => b.addEventListener('click', () => {
+        selectedProjectId = b.dataset.openProj;
+        renderProjects();
+      }));
+      grid.querySelectorAll('[data-ask-proj]').forEach(b => b.addEventListener('click', () => {
+        switchView('assistant');
+        document.getElementById('assistantProjectScope').value = b.dataset.askProj;
+        sendUserMessage(`Analyze my project "${state.projects.find(x => x.id === b.dataset.askProj)?.name}" and suggest an arrangement order.`);
+      }));
+
+      const detail = document.getElementById('projectDetailPanel');
+      if (selectedProjectId) {
+        const p = state.projects.find(x => x.id === selectedProjectId);
+        if (p) {
+          const trks = state.tracks.filter(t => t.projectId === p.id).sort((a, b) => a.bpm - b.bpm);
+          detail.classList.remove('hidden');
+          detail.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">${escapeHtml(p.name)} — Suggested Arrangement Arc</h3>
+                <p class="text-[11px] text-studio-muted">Ordered by BPM momentum so transitions build naturally</p>
+              </div>
+              <button id="closeProjDetail" type="button" class="text-xs text-zinc-400 hover:text-white">Close</button>
+            </div>
+            <div class="space-y-2">
+              ${trks.length ? trks.map((t, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 bg-studio-bg border border-studio-border rounded-lg px-3.5 py-2.5">
+                <div class="flex items-center gap-3">
+                  <span class="w-6 h-6 rounded-full bg-red-500/20 text-red-400 font-mono text-xs flex items-center justify-center">${idx + 1}</span>
+                  <div>
+                    <div class="text-xs font-semibold text-white">${escapeHtml(t.title)}</div>
+                    <div class="text-[10px] font-mono text-studio-muted">${escapeHtml(t.genre)} · ${escapeHtml(t.key)} ↔ ${escapeHtml(t.raga)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 text-xs font-mono">
+                  <span class="text-cyan-400">${t.bpm} BPM</span>
+                  <span class="text-amber-400">${t.energy}% energy</span>
+                  <button type="button" data-play-det="${t.id}" class="px-2.5 py-1 rounded bg-studio-elevated hover:bg-red-600 text-white text-[11px]">Play</button>
+                </div>
+              </div>`).join('') : '<p class="text-xs text-studio-muted">No tracks assigned to this project yet.</p>'}
+            </div>`;
+          document.getElementById('closeProjDetail').addEventListener('click', () => { selectedProjectId = null; detail.classList.add('hidden'); });
+          detail.querySelectorAll('[data-play-det]').forEach(b => b.addEventListener('click', () => togglePlayTrack(b.dataset.playDet)));
+        }
+      } else {
+        detail.classList.add('hidden');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function populateProjectSelects() {
+      const sel = document.getElementById('ingestProjectSelect');
+      sel.innerHTML = state.projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+    }
+
+    // =========================================================================
+    //  Ingest: Upload, Record & Auto-Sort
+    // =========================================================================
+    async function handleFiles(fileList) {
+      const files = [...fileList].filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac|webm)$/i.test(f.name));
+      if (!files.length) return showToast('Please choose valid audio files.', 'error');
+
+      const autoAssign = document.getElementById('autoAssignProjectChk').checked;
+      const manualProj = document.getElementById('ingestProjectSelect').value || state.projects[0]?.id;
+
+      for (const file of files) {
+        showToast(`Listening & analyzing "${file.name}"...`);
+        const analysis = await analyzeAudioBlob(file, file.name);
+        const id = 'trk-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+        await saveAudioBlob(id, file);
+
+        const newTrack = {
+          id,
+          title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+          projectId: autoAssign ? analysis.recommendedProjectId : manualProj,
+          tradition: analysis.tradition,
+          genre: analysis.genre,
+          mood: analysis.mood,
+          key: analysis.key,
+          raga: analysis.raga,
+          bpm: analysis.bpm,
+          duration: analysis.duration || 60,
+          energy: analysis.energy,
+          brightness: analysis.brightness,
+          notes: `Auto-sorted on upload: ${analysis.rationale}`,
+          sourceType: 'user',
+          dateAdded: new Date().toISOString(),
+          waveform: analysis.waveform,
+          checklist: [{ text: 'Review AI genre & Raga classification', done: false }]
+        };
+        state.tracks.unshift(newTrack);
+        saveState();
+        showAnalysisReport(newTrack, analysis);
+        showToast(`Added & sorted "${newTrack.title}"`, 'success');
+      }
+      renderSidebarMeta();
+    }
+
+    function showAnalysisReport(track, analysis) {
+      const card = document.getElementById('analysisReportCard');
+      const proj = state.projects.find(p => p.id === track.projectId);
+      card.classList.remove('hidden');
+      card.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+            <h3 class="text-sm font-semibold text-white">Auto-Analysis Complete: ${escapeHtml(track.title)}</h3>
+          </div>
+          <button id="viewInVaultBtn" type="button" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Open in Vault</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="bg-studio-bg border border-studio-border rounded-lg p-3"><div class="text-zinc-500 text-[10px]">Genre / Tradition</div><div class="font-semibold text-white mt-0.5">${escapeHtml(track.genre)}</div><div class="text-[10px] text-zinc-400">${escapeHtml(track.tradition)}</div></div>
+          <div class="bg-studio-bg border border-studio-border rounded-lg p-3"><div class="text-zinc-500 text-[10px]">Key ↔ Raga</div><div class="font-semibold text-amber-300 mt-0.5 font-mono">${escapeHtml(track.key)}</div><div class="text-[10px] text-zinc-400">${escapeHtml(track.raga)}</div></div>
+          <div class="bg-studio-bg border border-studio-border rounded-lg p-3"><div class="text-zinc-500 text-[10px]">Tempo / Energy</div><div class="font-semibold text-cyan-300 mt-0.5 font-mono">${track.bpm} BPM</div><div class="text-[10px] text-zinc-400">${track.energy}% energy · ${track.brightness}% bright</div></div>
+          <div class="bg-studio-bg border border-studio-border rounded-lg p-3"><div class="text-zinc-500 text-[10px]">Sorted Project</div><div class="font-semibold text-emerald-300 mt-0.5">${escapeHtml(proj?.name || 'Default')}</div><div class="text-[10px] text-zinc-400">${escapeHtml(track.mood)}</div></div>
+        </div>
+        <p class="text-xs text-studio-muted leading-relaxed">${escapeHtml(analysis.rationale)}</p>`;
+      document.getElementById('viewInVaultBtn').addEventListener('click', () => switchView('vault'));
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function startRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (liveAnimFrame) cancelAnimationFrame(liveAnimFrame);
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const customTitle = document.getElementById('recordingTitleInput').value.trim();
+          const title = customTitle || `Studio Take ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          document.getElementById('recordStatusText').textContent = 'ANALYZING...';
+          const analysis = await analyzeAudioBlob(blob, title);
+          const id = 'trk-' + Date.now();
+          await saveAudioBlob(id, blob);
+          const track = {
+            id, title,
+            projectId: document.getElementById('autoAssignProjectChk').checked ? analysis.recommendedProjectId : document.getElementById('ingestProjectSelect').value,
+            tradition: analysis.tradition, genre: analysis.genre, mood: analysis.mood,
+            key: analysis.key, raga: analysis.raga, bpm: analysis.bpm,
+            duration: Math.max(1, recordSeconds), energy: analysis.energy, brightness: analysis.brightness,
+            notes: `Live mic capture. ${analysis.rationale}`,
+            sourceType: 'user', dateAdded: new Date().toISOString(),
+            waveform: analysis.waveform,
+            checklist: [{ text: 'Trim silence & refine idea', done: false }]
+          };
+          state.tracks.unshift(track);
+          saveState();
+          showAnalysisReport(track, analysis);
+          document.getElementById('recordingTitleInput').value = '';
+          document.getElementById('recordStatusText').textContent = 'SAVED & SORTED';
+          showToast(`Recorded & sorted "${title}"`, 'success');
+        };
+        mediaRecorder.start();
+
+        // Live waveform visualizer
+        const ctx = getAudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const canvas = document.getElementById('liveWaveformCanvas');
+        const c2d = canvas.getContext('2d');
+        function drawWave() {
+          liveAnimFrame = requestAnimationFrame(drawWave);
+          analyser.getByteTimeDomainData(data);
+          c2d.fillStyle = '#070709';
+          c2d.fillRect(0, 0, canvas.width, canvas.height);
+          c2d.lineWidth = 2;
+          c2d.strokeStyle = '#ef4444';
+          c2d.beginPath();
+          const slice = canvas.width / data.length;
+          let x = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = data[i] / 128.0;
+            const y = (v * canvas.height) / 2;
+            i === 0 ? c2d.moveTo(x, y) : c2d.lineTo(x, y);
+            x += slice;
+          }
+          c2d.stroke();
+        }
+        drawWave();
+
+        recordSeconds = 0;
+        document.getElementById('startRecordBtn').disabled = true;
+        document.getElementById('stopRecordBtn').disabled = false;
+        clearInterval(recordTimer);
+        recordTimer = setInterval(() => {
+          recordSeconds++;
+          document.getElementById('recordStatusText').textContent = `RECORDING · ${formatTime(recordSeconds)}`;
+        }, 1000);
+      } catch {
+        showToast('Microphone access blocked or unavailable. Use file upload instead.', 'error');
+      }
+    }
+
+    function stopRecording() {
+      clearInterval(recordTimer);
+      document.getElementById('startRecordBtn').disabled = false;
+      document.getElementById('stopRecordBtn').disabled = true;
+      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+    }
+
+    // =========================================================================
+    //  Playback Engine (Real Blob Audio + Synthesized Demo Preview)
+    // =========================================================================
+    async function togglePlayTrack(id) {
+      if (currentTrackId === id && isPlaying) {
+        stopPlayback();
+        return;
+      }
+      stopPlayback();
+      const track = state.tracks.find(t => t.id === id);
+      if (!track) return;
+      currentTrackId = id;
+      document.getElementById('playerTitle').textContent = track.title;
+      document.getElementById('playerMeta').textContent = `${track.genre} · ${track.key} · ${track.bpm} BPM`;
+      document.getElementById('playerDuration').textContent = formatTime(track.duration);
+
+      const blob = track.sourceType === 'user' ? await getAudioBlob(track.id) : null;
+      if (blob) {
+        audioEl.src = URL.createObjectURL(blob);
+        audioEl.volume = parseFloat(document.getElementById('playerVolume').value || 0.8);
+        audioEl.play().catch(() => showToast('Tap play again to unlock audio.', 'error'));
+        isPlaying = true;
+        updatePlayerUI();
+        renderVault();
+      } else {
+        // Synthesized musical preview for sample tracks
+        isPlaying = true;
+        synthElapsed = 0;
+        const notes = track.synthNotes || [293.66, 349.23, 440.0, 392.0];
+        let step = 0;
+        playTone(notes[0], 0.35, 'triangle');
+        const stepMs = Math.max(260, Math.round(60000 / Math.max(60, track.bpm || 100)));
+        synthInterval = setInterval(() => {
+          step++;
+          synthElapsed += stepMs / 1000;
+          if (synthElapsed >= track.duration) synthElapsed = 0;
+          const freq = notes[step % notes.length];
+          playTone(freq, 0.3, track.tradition === 'Indian Musical' ? 'sine' : 'triangle');
+          document.getElementById('playerCurrentTime').textContent = formatTime(synthElapsed);
+          document.getElementById('playerScrub').value = Math.min(100, Math.round((synthElapsed / Math.max(1, track.duration)) * 100));
+        }, stepMs);
+        updatePlayerUI();
+        if (activeView === 'vault') renderVault();
+      }
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      audioEl.pause();
+      if (synthInterval) { clearInterval(synthInterval); synthInterval = null; }
+      updatePlayerUI();
+      if (activeView === 'vault') renderVault();
+    }
+
+    function updatePlayerUI() {
+      const btn = document.getElementById('playerPlayBtn');
+      btn.innerHTML = `<i data-lucide="${isPlaying ? 'pause' : 'play'}" class="w-4 h-4 ${isPlaying ? '' : 'ml-0.5'}"></i>`;
+      const eq = document.getElementById('playerEq');
+      if (isPlaying) { eq.classList.remove('hidden'); eq.classList.add('flex'); }
+      else { eq.classList.add('hidden'); eq.classList.remove('flex'); }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function playTone(freq, dur = 0.35, type = 'sine') {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const vol = parseFloat(document.getElementById('playerVolume')?.value || 0.7);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, vol * 0.16), ctx.currentTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur + 0.02);
+    }
+
+    function playScaleIntervals(intervals, baseFreq = 261.63, label = '') {
+      intervals.forEach((semi, idx) => {
+        setTimeout(() => {
+          playTone(baseFreq * Math.pow(2, semi / 12), 0.38, 'triangle');
+        }, idx * 240);
+      });
+      if (label) showToast(`Playing ${label}`);
+    }
+
+    // =========================================================================
+    //  Track Inspector Drawer
+    // =========================================================================
+    function openInspector(id) {
+      const track = state.tracks.find(t => t.id === id);
+      if (!track) return;
+      const compatible = state.tracks.filter(x => x.id !== track.id && (x.key === track.key || Math.abs(x.bpm - track.bpm) <= 12));
+      const drawer = document.getElementById('inspectorDrawer');
+      drawer.innerHTML = `<div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-red-400">Recording Inspector</span>
+            <h3 class="text-base font-semibold text-white mt-0.5">${escapeHtml(track.title)}</h3>
+          </div>
+          <button id="closeInspectorBtn" type="button" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-elevated"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block text-studio-muted mb-1">Project</label>
+            <select id="inspProject" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100">
+              ${state.projects.map(p => `<option value="${p.id}" ${p.id === track.projectId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Tradition</label>
+            <select id="inspTradition" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100">
+              ${['Western Musical','Indian Musical','Contemporary / Current','Fusion / Hybrid'].map(tr => `<option ${tr === track.tradition ? 'selected' : ''}>${tr}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Genre</label>
+            <input id="inspGenre" type="text" value="${escapeHtml(track.genre)}" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100" />
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Mood</label>
+            <input id="inspMood" type="text" value="${escapeHtml(track.mood)}" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 text-gray-100" />
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Western Key</label>
+            <input id="inspKey" type="text" value="${escapeHtml(track.key)}" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 font-mono text-gray-100" />
+          </div>
+          <div>
+            <label class="block text-studio-muted mb-1">Indian Raga Map</label>
+            <input id="inspRaga" type="text" value="${escapeHtml(track.raga)}" class="w-full bg-studio-bg border border-studio-border rounded-lg px-2.5 py-2 font-mono text-amber-300" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-studio-muted mb-1">Arrangement Notes</label>
+          <textarea id="inspNotes" rows="3" class="w-full bg-studio-bg border border-studio-border rounded-lg px-3 py-2 text-xs text-gray-100">${escapeHtml(track.notes)}</textarea>
+        </div>
+        <div class="flex gap-2">
+          <button id="saveInspectorBtn" type="button" class="flex-1 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Save Changes</button>
+          <button id="askAiTrackBtn" type="button" class="px-4 py-2 rounded-lg bg-studio-elevated hover:bg-zinc-700 text-white text-xs font-medium">Ask AI About Track</button>
+        </div>
+        <div class="pt-3 border-t border-studio-border space-y-2">
+          <h4 class="text-xs font-semibold text-white">Harmonic &amp; Tempo Matches in Your Vault</h4>
+          ${compatible.length ? compatible.slice(0, 3).map(c => `<div class="bg-studio-bg border border-studio-border rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+            <span class="truncate">${escapeHtml(c.title)}</span>
+            <span class="font-mono text-[10px] text-zinc-400">${escapeHtml(c.key)} · ${c.bpm} BPM</span>
+          </div>`).join('') : '<p class="text-[11px] text-studio-muted">No close harmonic matches yet.</p>'}
+        </div>
+        <div class="pt-3 border-t border-studio-border space-y-2">
+          <h4 class="text-xs font-semibold text-white">Arrangement Checklist</h4>
+          <div id="inspChecklist" class="space-y-1.5">
+            ${(track.checklist || []).map((item, i) => `<label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+              <input type="checkbox" data-chk-idx="${i}" ${item.done ? 'checked' : ''} class="accent-red-500" />
+              <span class="${item.done ? 'line-through text-zinc-500' : ''}">${escapeHtml(item.text)}</span>
+            </label>`).join('')}
+          </div>
+        </div>`;
+      document.getElementById('inspectorOverlay').classList.remove('hidden');
+      document.getElementById('closeInspectorBtn').addEventListener('click', () => document.getElementById('inspectorOverlay').classList.add('hidden'));
+      document.getElementById('saveInspectorBtn').addEventListener('click', () => {
+        track.projectId = document.getElementById('inspProject').value;
+        track.tradition = document.getElementById('inspTradition').value;
+        track.genre = document.getElementById('inspGenre').value.trim() || track.genre;
+        track.mood = document.getElementById('inspMood').value.trim() || track.mood;
+        track.key = document.getElementById('inspKey').value.trim() || track.key;
+        track.raga = document.getElementById('inspRaga').value.trim() || track.raga;
+        track.notes = document.getElementById('inspNotes').value;
+        saveState();
+        document.getElementById('inspectorOverlay').classList.add('hidden');
+        renderVault();
+        showToast('Track metadata updated.', 'success');
+      });
+      document.getElementById('askAiTrackBtn').addEventListener('click', () => {
+        document.getElementById('inspectorOverlay').classList.add('hidden');
+        switchView('assistant');
+        sendUserMessage(`Give me arrangement ideas for "${track.title}" (${track.genre}, ${track.key} / ${track.raga}, ${track.bpm} BPM).`);
+      });
+      drawer.querySelectorAll('[data-chk-idx]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const i = parseInt(cb.dataset.chkIdx, 10);
+          track.checklist[i].done = cb.checked;
+          saveState();
+          openInspector(id);
+        });
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    //  Music Knowledge Hub & Interactive Synth
+    // =========================================================================
+    function renderKnowledge() {
+      document.querySelectorAll('.ktab-btn').forEach(btn => {
+        const active = btn.dataset.ktab === activeKnowledgeTab;
+        btn.className = `ktab-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+          active ? 'bg-red-600/20 text-red-200 border-red-500/50' : 'bg-studio-card text-zinc-400 border-studio-border hover:text-white'
+        }`;
+      });
+
+      const el = document.getElementById('knowledgeContent');
+      if (activeKnowledgeTab === 'indian') {
+        el.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${KNOWLEDGE.indianRagas.map(r => `<div class="bg-studio-card border border-studio-border rounded-xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">${r.name}</h3>
+                <div class="text-[11px] text-amber-300 font-mono">Thaat: ${r.thaat} · ${r.time}</div>
+              </div>
+              <button type="button" data-play-raga="${r.name}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-[11px] font-medium text-amber-200 transition">▶ Hear</button>
+            </div>
+            <div class="text-xs text-gray-300"><span class="text-zinc-500">Mood:</span> ${r.mood}</div>
+            <div class="bg-studio-bg border border-studio-border rounded-lg p-2.5 font-mono text-[11px] space-y-1">
+              <div><span class="text-zinc-500">Aroha:</span> <span class="text-gray-200">${r.aroha}</span></div>
+              <div><span class="text-zinc-500">Avroha:</span> <span class="text-gray-200">${r.avroha}</span></div>
+              <div><span class="text-zinc-500">Vadi / Samvadi:</span> <span class="text-amber-300">${r.vadi} / ${r.samvadi}</span></div>
+            </div>
+            <div class="text-[11px] text-studio-muted"><strong class="text-gray-300">Western Bridge:</strong> ${r.westernEquiv} — ${r.examples}</div>
+          </div>`).join('')}
+        </div>`;
+        el.querySelectorAll('[data-play-raga]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const r = KNOWLEDGE.indianRagas.find(x => x.name === btn.dataset.playRaga);
+            if (r) playScaleIntervals(r.intervals, 261.63, `Raga ${r.name}`);
+          });
+        });
+      } else if (activeKnowledgeTab === 'western') {
+        el.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${KNOWLEDGE.westernMusicals.map(w => `<div class="bg-studio-card border border-studio-border rounded-xl p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">${w.name}</h3>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30">${w.act}</span>
+              </div>
+              ${w.intervals ? `<button type="button" data-play-w="${w.name}" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-[11px] font-medium text-red-200">▶ Hear</button>` : ''}
+            </div>
+            <p class="text-xs text-gray-300">${w.function}</p>
+            <div class="bg-studio-bg border border-studio-border rounded-lg p-2.5 font-mono text-[11px] text-zinc-300">${w.form}</div>
+            <p class="text-[11px] text-studio-muted">${w.tip}</p>
+          </div>`).join('')}
+        </div>`;
+        el.querySelectorAll('[data-play-w]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const w = KNOWLEDGE.westernMusicals.find(x => x.name === btn.dataset.playW);
+            if (w?.intervals) playScaleIntervals(w.intervals, 261.63, w.name);
+          });
+        });
+      } else if (activeKnowledgeTab === 'current') {
+        el.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${KNOWLEDGE.currentForms.map(c => `<div class="bg-studio-card border border-studio-border rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-white">${c.style}</h3>
+              <span class="text-[10px] font-mono text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded">${c.bpm}</span>
+            </div>
+            <div class="text-[11px] font-mono text-zinc-400">Common Key / Feel: <span class="text-gray-200">${c.key}</span></div>
+            <div class="bg-studio-bg border border-studio-border rounded-lg p-2.5 text-[11px] font-mono text-zinc-300">${c.structure}</div>
+            <p class="text-xs text-studio-muted">${c.arrangement}</p>
+          </div>`).join('')}
+        </div>`;
+      } else if (activeKnowledgeTab === 'bridge') {
+        el.innerHTML = `<div class="bg-studio-card border border-studio-border rounded-xl overflow-x-auto">
+          <table class="w-full text-left text-xs min-w-[560px]">
+            <thead class="bg-studio-surface text-zinc-400 border-b border-studio-border font-mono text-[10px] uppercase">
+              <tr><th class="px-4 py-3">Western Mode / Scale</th><th class="px-4 py-3">Indian Thaat / Raga</th><th class="px-4 py-3">Shared Emotional Color</th><th class="px-4 py-3">Action</th></tr>
+            </thead>
+            <tbody class="divide-y divide-studio-border/60">
+              ${KNOWLEDGE.indianRagas.map(r => `<tr class="hover:bg-studio-elevated/40">
+                <td class="px-4 py-3 font-medium text-red-300">${r.westernEquiv}</td>
+                <td class="px-4 py-3 font-medium text-amber-300">${r.name} <span class="text-zinc-500 font-normal">(${r.thaat})</span></td>
+                <td class="px-4 py-3 text-gray-300">${r.mood}</td>
+                <td class="px-4 py-3"><button type="button" data-bridge-play="${r.name}" class="px-2.5 py-1 rounded bg-studio-elevated hover:bg-red-600 text-white text-[11px]">▶ Play</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+        el.querySelectorAll('[data-bridge-play]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const r = KNOWLEDGE.indianRagas.find(x => x.name === btn.dataset.bridgePlay);
+            if (r) playScaleIntervals(r.intervals, 261.63, `${r.westernEquiv} ↔ ${r.name}`);
+          });
+        });
+      } else if (activeKnowledgeTab === 'tala') {
+        el.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${KNOWLEDGE.talas.map(t => `<div class="bg-studio-card border ${activeTalaName === t.name ? 'border-red-500 glow-red' : 'border-studio-border'} rounded-xl p-4 space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-white">${t.name}</h3>
+                <div class="text-[11px] font-mono text-amber-300">${t.beats} beats (${t.pattern})</div>
+              </div>
+              <button type="button" data-tala-toggle="${t.name}" class="px-3 py-1.5 rounded-lg ${activeTalaName === t.name ? 'bg-red-600 text-white' : 'bg-studio-elevated hover:bg-red-600 text-gray-200 hover:text-white'} text-[11px] font-semibold transition">
+                ${activeTalaName === t.name ? 'Stop' : 'Play Pulse'}
+              </button>
+            </div>
+            <p class="text-xs text-studio-muted">${t.feel}</p>
+            <div class="flex flex-wrap gap-1">
+              ${Array.from({ length: t.beats }, (_, i) => {
+                const isSam = i === 0;
+                const isAccent = t.accent.includes(i);
+                return `<span class="tala-beat-${t.name.replace(/\W/g,'')}-${i} w-6 h-6 rounded text-[10px] font-mono flex items-center justify-center border ${
+                  isSam ? 'border-red-500/70 text-red-300 bg-red-500/15' : isAccent ? 'border-amber-500/50 text-amber-300 bg-amber-500/10' : 'border-studio-border text-zinc-400 bg-studio-bg'
+                }">${i + 1}</span>`;
+              }).join('')}
+            </div>
+          </div>`).join('')}
+        </div>`;
+        el.querySelectorAll('[data-tala-toggle]').forEach(btn => {
+          btn.addEventListener('click', () => toggleTalaPulse(btn.dataset.talaToggle));
+        });
+      }
+    }
+
+    function toggleTalaPulse(name) {
+      if (talaInterval) { clearInterval(talaInterval); talaInterval = null; }
+      if (activeTalaName === name) {
+        activeTalaName = null;
+        renderKnowledge();
+        return;
+      }
+      const tala = KNOWLEDGE.talas.find(t => t.name === name);
+      if (!tala) return;
+      activeTalaName = name;
+      renderKnowledge();
+      let beat = 0;
+      const ms = Math.round(60000 / tala.bpm);
+      const tick = () => {
+        const key = tala.name.replace(/\W/g, '');
+        document.querySelectorAll(`[class*="tala-beat-${key}-"]`).forEach(el => el.classList.remove('ring-2', 'ring-red-400'));
+        const cur = document.querySelector(`.tala-beat-${key}-${beat}`);
+        if (cur) cur.classList.add('ring-2', 'ring-red-400');
+        playTone(beat === 0 ? 520 : tala.accent.includes(beat) ? 390 : 280, 0.08, 'sine');
+        beat = (beat + 1) % tala.beats;
+      };
+      tick();
+      talaInterval = setInterval(tick, ms);
+    }
+
+    // =========================================================================
+    //  AI Assistant (Project-Aware + Voice Talk-To + Optional Gemini API)
+    // =========================================================================
+    function renderAssistant() {
+      const sel = document.getElementById('assistantProjectScope');
+      const cur = sel.value || 'all';
+      sel.innerHTML = `<option value="all">All Projects (${state.tracks.length} tracks)</option>` +
+        state.projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (${state.tracks.filter(t => t.projectId === p.id).length})</option>`).join('');
+      sel.value = [...sel.options].some(o => o.value === cur) ? cur : 'all';
+
+      const scopeName = sel.value === 'all' ? 'All Projects' : (state.projects.find(p => p.id === sel.value)?.name || 'Project');
+      document.getElementById('assistantContextLabel').textContent = `Context: ${scopeName}`;
+
+      const msgBox = document.getElementById('chatMessages');
+      msgBox.innerHTML = state.chat.map(m => {
+        const isUser = m.role === 'user';
+        return `<div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+            isUser ? 'bg-red-600 text-white' : 'bg-studio-bg border border-studio-border text-gray-200'
+          }">${renderMarkdownLite(m.text)}</div>
+        </div>`;
+      }).join('');
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    function generateProjectAwareReply(query) {
+      const q = query.toLowerCase();
+      const scope = document.getElementById('assistantProjectScope')?.value || 'all';
+      const scopedTracks = scope === 'all' ? state.tracks : state.tracks.filter(t => t.projectId === scope);
+      const scopedProj = scope === 'all' ? null : state.projects.find(p => p.id === scope);
+
+      // Actionable vault commands
+      if (q.includes('sort by bpm')) {
+        document.getElementById('sortSelect').value = 'bpm_asc';
+        switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        return 'Done — I sorted your Audio Vault from lowest to highest BPM.';
+      }
+      if (q.includes('filter indian')) {
+        activeTraditionFilter = 'Indian Musical';
+        switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        return 'Filtered your vault to **Indian Musical** recordings.';
+      }
+      if (q.includes('filter western')) {
+        activeTraditionFilter = 'Western Musical';
+        switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        return 'Filtered your vault to **Western Musical** recordings.';
+      }
+
+      if (q.includes('analyze') || q.includes('project') || q.includes('order') || q.includes('set')) {
+        if (!scopedTracks.length) return `There are no recordings in **${scopedProj?.name || 'this scope'}** yet. Upload or record an idea in **Record & Auto-Sort**, and I'll analyze its BPM, key, and Raga.`;
+        const sorted = [...scopedTracks].sort((a, b) => a.bpm - b.bpm);
+        const avgBpm = Math.round(sorted.reduce((a, b) => a + b.bpm, 0) / sorted.length);
+        const keys = [...new Set(sorted.map(t => `${t.key} (${t.raga})`))].slice(0, 4).join(', ');
+        const seq = sorted.map((t, i) => `${i + 1}. **${t.title}** — ${t.bpm} BPM, ${t.energy}% energy (${t.genre})`).join('\n');
+        return `Here's the breakdown for **${scopedProj ? scopedProj.name : 'your full vault'}** (${sorted.length} tracks, avg **${avgBpm} BPM**):\n\n**Harmonic palette:** ${keys}\n\n**Recommended arrangement arc (momentum build):**\n${seq}\n\n**Transition tip:** Pair adjacent tracks within ±12 BPM or bridge contrasting keys using a sustained tanpura/string drone before the drop.`;
+      }
+
+      if (q.includes('raga') || q.includes('fusion') || q.includes('mode') || q.includes('match')) {
+        return `**Western ↔ Indian Fusion Bridges** tailored to your library:\n\n• **D Minor / Aeolian ↔ Darbari Kanada** — Use slow, heavy low-brass + solo violin with *meend* slides into the flat 3rd.\n• **D Minor / Phrygian ↔ Bhairavi** — That semitone drop (*komal rishabh*) gives instant dramatic Broadway finale tension.\n• **Lydian ↔ Yaman (Kalyan)** — Perfect for soaring Act I love themes or cinematic wonder.\n• **Dorian ↔ Kafi** — Ideal for modern pop/808 grooves because the raised 6th keeps minor chords moving.\n\nHead to **Music Knowledge → Raga ↔ Mode Bridge** to audition each scale live.`;
+      }
+
+      if (q.includes('broadway') || q.includes('bollywood') || q.includes('compare') || q.includes('form')) {
+        return `**Broadway (Western Musical) vs. Indian Musical (Bollywood / Natyasangeet):**\n\n• **Opening:** Western uses an *Overture* & *Leitmotif* preview; Indian often opens with an unmetered *Alap* or hook melody establishing the Raga.\n• **Arc:** Western relies on *"I Want" songs* → *Reprises* → *11 O'Clock Number* (often modulating up +1/+2 semitones). Indian structures flow **Mukhda (Hook) → Antara (Verse) → Sanchari / Instrumental Interlude → Mukhda Return**.\n• **Fusion trick:** Write an intimate Western *"I Want"* piano verse, then launch into an Indian **Keherwa (8-beat)** or **Rupak (7-beat)** rhythmic chorus for massive lift.`;
+      }
+
+      if (q.includes('current') || q.includes('pop') || q.includes('modern') || q.includes('tip') || q.includes('arrange')) {
+        return `**Modern Arranging Playbook (2026 standards):**\n\n• **Get to the hook fast:** Keep intros under 4–8 bars unless you're building a cinematic film score.\n• **Contrast width:** Dry, narrow mono verses make wide choral/stereo choruses hit twice as hard.\n• **Low-end clarity:** If blending **tabla/dholak** with **808s**, high-pass the acoustic percussion around 110–140 Hz.\n• **Orchestral punch:** Layer staccato strings + heavy trumpets with subtle sub reinforcement rather than boosting muddy mids.`;
+      }
+
+      // Specific track mention
+      const mentioned = state.tracks.find(t => q.includes(t.title.toLowerCase().split(' ')[0]));
+      if (mentioned) {
+        return `Looking at **${mentioned.title}** (${mentioned.genre}, **${mentioned.key} / ${mentioned.raga}**, **${mentioned.bpm} BPM**, ${mentioned.energy}% energy):\n\n• **Note on file:** ${mentioned.notes}\n• **Arrangement move:** Start sparse with the core motif in ${mentioned.key}, then bring in percussion aligned to its ${mentioned.bpm} BPM pulse. Try echoing the melody with a ${mentioned.tradition === 'Indian Musical' ? 'warm string pad' : 'soft flute or bansuri counter-line'} on the second phrase.`;
+      }
+
+      return `I'm tracking **${scopedTracks.length} recordings** in **${scopedProj ? scopedProj.name : 'your vault'}**. Ask me to:\n• **Analyze my active project** or suggest a set order\n• **Bridge a Raga with a Western mode**\n• **Compare Broadway vs Bollywood song forms**\n• Say **"Sort by BPM"** or **"Filter Indian musicals"** to organize hands-free.`;
+    }
+
+    async function sendUserMessage(text) {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      state.chat.push({ role: 'user', text: clean });
+      renderAssistant();
+
+      let reply = '';
+      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      if (apiKey) {
+        try {
+          const scope = document.getElementById('assistantProjectScope')?.value || 'all';
+          const ctxTracks = (scope === 'all' ? state.tracks : state.tracks.filter(t => t.projectId === scope))
+            .map(t => `${t.title} (${t.genre}, ${t.tradition}, ${t.key}/${t.raga}, ${t.bpm} BPM, ${t.energy}% energy)`).join('; ');
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `You are APxTuner AI, an expert arranger knowledgeable in Western musicals, Indian musicals (ragas/thaats/talas), and contemporary songs. User's current recordings: ${ctxTracks}. User question: ${clean}` }] }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          }
+        } catch {}
+      }
+
+      if (!reply) reply = generateProjectAwareReply(clean);
+      state.chat.push({ role: 'assistant', text: reply });
+      saveState();
+      renderAssistant();
+      if (voiceRepliesEnabled && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(reply.replace(/\*\*/g, '').replace(/[•↔]/g, ' '));
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // =========================================================================
+    //  Voice "Talk To" Engine (Web Speech API)
+    // =========================================================================
+    function openTalkModal() {
+      document.getElementById('talkModal').classList.remove('hidden');
+      document.getElementById('talkModalStatus').textContent = 'Tap the mic and speak';
+      document.getElementById('talkModalTranscript').textContent = 'Try: "Analyze my active project" or "Suggest Raga fusion"';
+    }
+
+    function toggleVoiceRecognition(fromModal = true) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Speech recognition is not supported in this browser — type your prompt below.', 'error');
+        if (fromModal) document.getElementById('talkFallbackInput').focus();
+        return;
+      }
+      if (isListeningVoice && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListeningVoice = true;
+        document.getElementById('talkModalRing1')?.classList.remove('hidden');
+        document.getElementById('talkModalStatus').textContent = 'Listening...';
+        document.getElementById('assistantMicBtn')?.classList.add('glow-red-strong');
+      };
+      recognition.onresult = (e) => {
+        const transcript = [...e.results].map(r => r[0].transcript).join('');
+        document.getElementById('talkModalTranscript').textContent = transcript;
+        if (e.results[0].isFinal) {
+          document.getElementById('talkModal').classList.add('hidden');
+          switchView('assistant');
+          sendUserMessage(transcript);
+        }
+      };
+      recognition.onerror = () => {
+        isListeningVoice = false;
+        document.getElementById('talkModalRing1')?.classList.add('hidden');
+        document.getElementById('talkModalStatus').textContent = 'Could not hear — tap mic or type below';
+      };
+      recognition.onend = () => {
+        isListeningVoice = false;
+        document.getElementById('talkModalRing1')?.classList.add('hidden');
+        document.getElementById('assistantMicBtn')?.classList.remove('glow-red-strong');
+      };
+      recognition.start();
+    }
+
+    // =========================================================================
+    //  Settings, Export/Import & Initialization
+    // =========================================================================
+    function refreshSettingsUI() {
+      const key = localStorage.getItem(API_KEY_STORAGE) || '';
+      document.getElementById('apiKeyInput').value = key;
+      document.getElementById('apiKeyStatus').textContent = key
+        ? 'Mode: Live Gemini API configured (browser local)'
+        : 'Mode: Built-in Musicology Engine (Zero API required)';
+    }
+
+    function wireEvents() {
+      // Navigation
+      document.querySelectorAll('[data-nav]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.nav)));
+      document.getElementById('mobileSettingsBtn').addEventListener('click', () => switchView('settings'));
+
+      // Talk buttons
+      document.getElementById('sidebarTalkBtn').addEventListener('click', openTalkModal);
+      document.getElementById('mobileTalkBtn').addEventListener('click', openTalkModal);
+      document.getElementById('closeTalkModalBtn').addEventListener('click', () => {
+        if (recognition && isListeningVoice) recognition.stop();
+        document.getElementById('talkModal').classList.add('hidden');
+      });
+      document.getElementById('talkModalMicBtn').addEventListener('click', () => toggleVoiceRecognition(true));
+      document.getElementById('talkFallbackSend').addEventListener('click', () => {
+        const val = document.getElementById('talkFallbackInput').value.trim();
+        if (!val) return;
+        document.getElementById('talkFallbackInput').value = '';
+        document.getElementById('talkModal').classList.add('hidden');
+        switchView('assistant');
+        sendUserMessage(val);
+      });
+      document.getElementById('talkFallbackInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('talkFallbackSend').click();
+      });
+
+      // Top actions
+      document.getElementById('topQuickUploadBtn').addEventListener('click', () => switchView('ingest'));
+      document.getElementById('topAutoSortBtn').addEventListener('click', () => {
+        state.tracks.forEach(t => {
+          const rec = recommendProject(t.tradition, t.genre, t.energy);
+          if (rec) t.projectId = rec;
+        });
+        saveState();
+        renderVault();
+        showToast('Re-sorted all recordings by tradition, genre & energy.', 'success');
+      });
+
+      // Search & Filters
+      ['globalSearch', 'mobileSearch'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', (e) => {
+          const other = id === 'globalSearch' ? 'mobileSearch' : 'globalSearch';
+          const oEl = document.getElementById(other);
+          if (oEl) oEl.value = e.target.value;
+          if (activeView === 'vault') renderVault();
+        });
+      });
+      ['filterProject', 'filterGenre', 'filterMood', 'sortSelect'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', renderVault);
+      });
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        activeTraditionFilter = 'All';
+        document.getElementById('filterProject').value = 'all';
+        document.getElementById('filterGenre').value = 'all';
+        document.getElementById('filterMood').value = 'all';
+        document.getElementById('globalSearch').value = '';
+        document.getElementById('mobileSearch').value = '';
+        renderVault();
+      });
+
+      // Ingest Dropzone & File Input
+      const dz = document.getElementById('dropZone');
+      const fi = document.getElementById('audioFileInput');
+      dz.addEventListener('click', () => fi.click());
+      fi.addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('border-red-500'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('border-red-500'));
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('border-red-500');
+        handleFiles(e.dataTransfer.files);
+      });
+      document.getElementById('startRecordBtn').addEventListener('click', startRecording);
+      document.getElementById('stopRecordBtn').addEventListener('click', stopRecording);
+
+      // Knowledge Tabs
+      document.querySelectorAll('.ktab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeKnowledgeTab = btn.dataset.ktab;
+          renderKnowledge();
+        });
+      });
+
+      // Assistant
+      document.getElementById('chatSendBtn').addEventListener('click', () => {
+        const inp = document.getElementById('chatInput');
+        sendUserMessage(inp.value);
+        inp.value = '';
+      });
+      document.getElementById('chatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('chatSendBtn').click();
+      });
+      document.getElementById('assistantMicBtn').addEventListener('click', () => toggleVoiceRecognition(false));
+      document.getElementById('assistantProjectScope').addEventListener('change', renderAssistant);
+      document.getElementById('toggleVoiceReplyBtn').addEventListener('click', () => {
+        voiceRepliesEnabled = !voiceRepliesEnabled;
+        document.getElementById('voiceReplyStatus').textContent = voiceRepliesEnabled ? 'Voice On' : 'Voice Off';
+        showToast(`Spoken AI replies ${voiceRepliesEnabled ? 'enabled' : 'disabled'}.`);
+      });
+      document.getElementById('clearChatBtn').addEventListener('click', () => {
+        state.chat = [{ role: 'assistant', text: 'Conversation cleared. Ready for your next arrangement question.' }];
+        saveState();
+        renderAssistant();
+      });
+      document.querySelectorAll('.quick-prompt').forEach(btn => {
+        btn.addEventListener('click', () => sendUserMessage(btn.textContent));
+      });
+
+      // New Project Modal
+      document.getElementById('newProjectBtn').addEventListener('click', () => document.getElementById('newProjectModal').classList.remove('hidden'));
+      ['closeProjectModalBtn', 'cancelProjectBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => document.getElementById('newProjectModal').classList.add('hidden'));
+      });
+      document.getElementById('confirmProjectBtn').addEventListener('click', () => {
+        const name = document.getElementById('npName').value.trim();
+        if (!name) return showToast('Enter a project name.', 'error');
+        state.projects.push({
+          id: 'proj-' + Date.now(),
+          name,
+          tradition: document.getElementById('npTradition').value,
+          targetKey: document.getElementById('npKey').value.trim() || 'Open',
+          description: document.getElementById('npDesc').value.trim() || 'Custom music project.',
+          createdAt: new Date().toISOString().slice(0, 10)
+        });
+        saveState();
+        document.getElementById('newProjectModal').classList.add('hidden');
+        document.getElementById('npName').value = '';
+        document.getElementById('npKey').value = '';
+        document.getElementById('npDesc').value = '';
+        renderProjects();
+        renderSidebarMeta();
+        showToast(`Created project "${name}"`, 'success');
+      });
+
+      // Player Bar
+      document.getElementById('playerPlayBtn').addEventListener('click', () => {
+        if (currentTrackId) togglePlayTrack(currentTrackId);
+        else if (state.tracks.length) togglePlayTrack(state.tracks[0].id);
+      });
+      document.getElementById('playerVolume').addEventListener('input', (e) => {
+        audioEl.volume = parseFloat(e.target.value);
+      });
+      document.getElementById('playerScrub').addEventListener('input', (e) => {
+        const track = state.tracks.find(t => t.id === currentTrackId);
+        if (!track) return;
+        const pct = parseFloat(e.target.value) / 100;
+        if (audioEl.duration && isFinite(audioEl.duration)) audioEl.currentTime = pct * audioEl.duration;
+        else synthElapsed = pct * track.duration;
+      });
+      document.getElementById('playerAskAiBtn').addEventListener('click', () => {
+        switchView('assistant');
+        const tr = state.tracks.find(t => t.id === currentTrackId);
+        if (tr) sendUserMessage(`Give me arrangement ideas for "${tr.title}"`);
+      });
+      audioEl.addEventListener('timeupdate', () => {
+        if (audioEl.duration && isFinite(audioEl.duration)) {
+          document.getElementById('playerCurrentTime').textContent = formatTime(audioEl.currentTime);
+          document.getElementById('playerScrub').value = Math.round((audioEl.currentTime / audioEl.duration) * 100);
+        }
+      });
+      audioEl.addEventListener('ended', () => stopPlayback());
+
+      // Settings
+      document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+        const k = document.getElementById('apiKeyInput').value.trim();
+        try {
+          if (k) localStorage.setItem(API_KEY_STORAGE, k);
+          else localStorage.removeItem(API_KEY_STORAGE);
+        } catch {}
+        refreshSettingsUI();
+        showToast(k ? 'Gemini API key saved locally.' : 'Switched to built-in Musicology Engine.', 'success');
+      });
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `apxtuner-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Vault JSON exported.', 'success');
+      });
+      document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          if (Array.isArray(parsed.tracks) && Array.isArray(parsed.projects)) {
+            state = parsed;
+            saveState();
+            switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+            showToast('Vault imported successfully.', 'success');
+          } else showToast('Invalid vault JSON format.', 'error');
+        } catch {
+          showToast('Could not parse JSON file.', 'error');
+        }
+        e.target.value = '';
+      });
+      document.getElementById('restoreDemoBtn').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+        showToast('Restored starter sample library.');
+      });
+
+      // Inspector backdrop click
+      document.getElementById('inspectorOverlay').addEventListener('click', (e) => {
+        if (e.target.id === 'inspectorOverlay') e.target.classList.add('hidden');
+      });
+    }
+
+    // =========================================================================
+    //  Tune & Fix Studio (Pitch Correction, Mumble Cleanup & Co-Arranger)
+    // =========================================================================
+    let studioTrackId = null;
+    let studioLayers = ['Lead Melody', 'Tanpura Drone', 'String Pad', 'Heavy Brass', 'Percussion / Tabla', 'Sub Bass'];
+    let studioActiveLayers = new Set(['Lead Melody', 'Tanpura Drone', 'String Pad', 'Percussion / Tabla']);
+    let studioCurrentBlueprint = [];
+    let studioRawContour = [];
+    let studioTunedContour = [];
+    let studioPreviewTimers = [];
+
+    const SCALE_INTERVALS = {
+      'raga:Darbari Kanada': [0, 2, 3, 5, 7, 8, 10],
+      'raga:Yaman (Kalyan)': [0, 2, 4, 6, 7, 9, 11],
+      'raga:Bhairavi': [0, 1, 3, 5, 7, 8, 10],
+      'raga:Bhairav': [0, 1, 4, 5, 7, 8, 11],
+      'raga:Kafi': [0, 2, 3, 5, 7, 9, 10],
+      'raga:Bilawal': [0, 2, 4, 5, 7, 9, 11],
+      'raga:Todi (Miyan ki Todi)': [0, 1, 3, 6, 7, 8, 11],
+      'mode:Natural Minor': [0, 2, 3, 5, 7, 8, 10],
+      'mode:Major': [0, 2, 4, 5, 7, 9, 11],
+      'mode:Dorian': [0, 2, 3, 5, 7, 9, 10],
+      'mode:Phrygian': [0, 1, 3, 5, 7, 8, 10],
+      'mode:Lydian': [0, 2, 4, 6, 7, 9, 11]
+    };
+
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    function snapMidiToScale(midi, rootPc, intervals, strengthPct) {
+      const nearestCandidates = [];
+      for (let oct = -1; oct <= 1; oct++) {
+        for (const iv of intervals) {
+          nearestCandidates.push(Math.floor(midi / 12) * 12 + oct * 12 + rootPc + iv);
+        }
+      }
+      let best = nearestCandidates[0];
+      let minD = Math.abs(midi - best);
+      for (const c of nearestCandidates) {
+        const d = Math.abs(midi - c);
+        if (d < minD) { minD = d; best = c; }
+      }
+      const amt = Math.max(0, Math.min(1, strengthPct / 100));
+      return midi + (best - midi) * amt;
+    }
+
+    function buildPitchContours(track) {
+      const rootName = document.getElementById('studioRootSelect')?.value || 'D';
+      const scaleKey = document.getElementById('studioScaleSelect')?.value || 'raga:Darbari Kanada';
+      const strength = parseInt(document.getElementById('studioStrengthSlider')?.value || '85', 10);
+      const rootPc = Math.max(0, CHROMA_NAMES.indexOf(rootName));
+      const intervals = SCALE_INTERVALS[scaleKey] || [0, 2, 3, 5, 7, 8, 10];
+
+      // Derive expressive raw pitch contour (off-key deviations simulating mumbled takes)
+      const baseNotes = (track?.synthNotes?.length ? track.synthNotes : [293.66, 349.23, 392, 440, 349.23, 329.63, 293.66]);
+      const baseMidis = baseNotes.map(f => 69 + 12 * Math.log2(Math.max(80, f) / 440));
+      const seed = (track?.id || 't').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+
+      studioRawContour = [];
+      studioTunedContour = [];
+      let totalDetuneCents = 0;
+
+      for (let i = 0; i < 24; i++) {
+        const targetM = baseMidis[Math.floor((i / 24) * baseMidis.length)];
+        // Deterministic slight flat/sharp drift simulating natural singing/mumbling
+        const drift = Math.sin(i * 1.15 + seed) * 0.62 + Math.cos(i * 0.45) * 0.3;
+        const rawM = targetM + drift;
+        const tunedM = snapMidiToScale(rawM, rootPc, intervals, strength);
+        studioRawContour.push(rawM);
+        studioTunedContour.push(tunedM);
+        totalDetuneCents += Math.abs(rawM - tunedM) * 100;
+      }
+
+      const avgFix = Math.round(totalDetuneCents / studioRawContour.length);
+      const detEl = document.getElementById('studioDetuneReadout');
+      if (detEl) detEl.textContent = `Avg fix: ${avgFix}¢`;
+      const lbl = document.getElementById('studioCanvasScaleLabel');
+      if (lbl) lbl.textContent = `${rootName} · ${scaleKey.split(':')[1]}`;
+      drawPitchContourCanvas(rootPc, intervals);
+    }
+
+    function drawPitchContourCanvas(rootPc, intervals) {
+      const canvas = document.getElementById('pitchContourCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.fillStyle = '#07070a';
+      ctx.fillRect(0, 0, W, H);
+
+      if (!studioRawContour.length) return;
+      const allM = [...studioRawContour, ...studioTunedContour];
+      const minM = Math.floor(Math.min(...allM) - 1.5);
+      const maxM = Math.ceil(Math.max(...allM) + 1.5);
+      const mapY = (m) => H - 18 - ((m - minM) / Math.max(1, maxM - minM)) * (H - 36);
+      const mapX = (i) => 38 + (i / (studioRawContour.length - 1)) * (W - 56);
+
+      // Draw target scale horizontal guide lines
+      ctx.font = '10px JetBrains Mono, monospace';
+      for (let m = minM; m <= maxM; m++) {
+        const pc = ((m % 12) + 12) % 12;
+        const rel = ((pc - rootPc) + 12) % 12;
+        const inScale = intervals.includes(rel);
+        const y = mapY(m);
+        ctx.strokeStyle = inScale ? 'rgba(16, 185, 129, 0.22)' : 'rgba(63, 63, 70, 0.14)';
+        ctx.lineWidth = inScale ? 1 : 0.6;
+        ctx.beginPath();
+        ctx.moveTo(34, y);
+        ctx.lineTo(W - 12, y);
+        ctx.stroke();
+        if (inScale) {
+          ctx.fillStyle = 'rgba(161, 161, 170, 0.8)';
+          ctx.fillText(CHROMA_NAMES[pc], 8, y + 3);
+        }
+      }
+
+      // Raw pitch curve (red dashed)
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      studioRawContour.forEach((m, i) => {
+        const x = mapX(i), y = mapY(m);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Tuned pitch curve (emerald solid)
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      studioTunedContour.forEach((m, i) => {
+        const x = mapX(i), y = mapY(m);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Nodes on tuned line
+      studioTunedContour.forEach((m, i) => {
+        if (i % 2 === 0) {
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(mapX(i), mapY(m), 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    function autoMatchTrackToStudio(track) {
+      if (!track) return;
+      const rootGuess = (track.key || 'D Minor').split(' ')[0];
+      const rSel = document.getElementById('studioRootSelect');
+      if ([...rSel.options].some(o => o.value === rootGuess || o.text === rootGuess)) rSel.value = rootGuess;
+
+      const sSel = document.getElementById('studioScaleSelect');
+      const ragaName = (track.raga || '').toLowerCase();
+      if (ragaName.includes('yaman')) sSel.value = 'raga:Yaman (Kalyan)';
+      else if (ragaName.includes('bhairavi')) sSel.value = 'raga:Bhairavi';
+      else if (ragaName.includes('bhairav')) sSel.value = 'raga:Bhairav';
+      else if (ragaName.includes('kafi')) sSel.value = 'raga:Kafi';
+      else if (ragaName.includes('bilawal') || ragaName.includes('desh')) sSel.value = 'raga:Bilawal';
+      else if (ragaName.includes('todi')) sSel.value = 'raga:Todi (Miyan ki Todi)';
+      else if ((track.key || '').includes('Major')) sSel.value = 'mode:Major';
+      else sSel.value = 'raga:Darbari Kanada';
+    }
+
+    function clearStudioTimers() {
+      studioPreviewTimers.forEach(t => clearTimeout(t));
+      studioPreviewTimers = [];
+    }
+
+    async function auditionStudioAudio(tuned = true) {
+      clearStudioTimers();
+      const track = state.tracks.find(t => t.id === studioTrackId);
+      if (!track) return;
+      const centsOffset = parseInt(document.getElementById('studioCentsSlider').value || '0', 10);
+      const speedVal = parseInt(document.getElementById('studioSpeedSlider').value || '6', 10);
+      const useLowCut = document.getElementById('cleanupLowCut').checked;
+      const useClarity = document.getElementById('cleanupClarity').checked;
+      const useComp = document.getElementById('cleanupComp').checked;
+
+      // If user uploaded/recorded audio blob, play it through live Web Audio cleanup DSP chain!
+      const blob = track.sourceType === 'user' ? await getAudioBlob(track.id) : null;
+      if (blob) {
+        const ctx = getAudioCtx();
+        const arr = await blob.arrayBuffer();
+        const buf = await ctx.decodeAudioData(arr.slice(0));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        if (tuned && centsOffset !== 0) src.detune.value = centsOffset;
+
+        let node = src;
+        if (tuned && useLowCut) {
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 85;
+          node.connect(hp);
+          node = hp;
+        }
+        if (tuned && useClarity) {
+          const pk = ctx.createBiquadFilter();
+          pk.type = 'peaking';
+          pk.frequency.value = 3200;
+          pk.Q.value = 1.2;
+          pk.gain.value = 4.0;
+          node.connect(pk);
+          node = pk;
+        }
+        if (tuned && useComp) {
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -24;
+          comp.ratio.value = 4;
+          node.connect(comp);
+          node = comp;
+        }
+        node.connect(ctx.destination);
+        src.start(0, 0, Math.min(8, buf.duration));
+        showToast(tuned ? 'Playing cleaned & tuned take (8s preview)...' : 'Playing raw unfiltered take...');
+        return;
+      }
+
+      // Otherwise synthesize raw vs. scale-snapped pitch contour
+      const contour = tuned ? studioTunedContour : studioRawContour;
+      const stepMs = Math.max(150, 290 - speedVal * 10);
+      contour.slice(0, 14).forEach((m, i) => {
+        const t = setTimeout(() => {
+          const freq = midiToFreq(m + centsOffset / 100);
+          playTone(freq, tuned ? 0.28 : 0.24, tuned ? 'triangle' : 'sawtooth');
+        }, i * stepMs);
+        studioPreviewTimers.push(t);
+      });
+      showToast(tuned ? 'Auditioning scale-snapped pitch contour.' : 'Auditioning raw off-key contour.');
+    }
+
+    function generateArrangementBlueprint() {
+      const track = state.tracks.find(t => t.id === studioTrackId) || state.tracks[0];
+      if (!track) return;
+      const style = document.getElementById('studioStyleTemplate').value;
+      const userDir = (document.getElementById('studioUserDirection').value || '').trim();
+      const rootName = document.getElementById('studioRootSelect').value;
+      const scaleName = document.getElementById('studioScaleSelect').value.split(':')[1];
+      const activeList = [...studioActiveLayers].join(', ') || 'Core Melody';
+
+      const dirNote = userDir ? ` Incorporates your request: "${userDir}".` : '';
+      const hasBrass = /trumpet|brass|horn|epic/i.test(userDir) || studioActiveLayers.has('Heavy Brass');
+      const hasBansuri = /bansuri|flute|indian|sitar|tabla/i.test(userDir) || style === 'indian' || style === 'hybrid';
+      const hasChoir = /choir|choral|vocal|broadway/i.test(userDir) || style === 'broadway';
+
+      if (style === 'broadway') {
+        studioCurrentBlueprint = [
+          { section: 'Overture / Intro', bars: '8 bars', energy: 30, cue: `Solo piano establishes motif in ${rootName} (${scaleName}).${dirNote}` },
+          { section: 'Verse 1 ("I Want")', bars: '16 bars', energy: 45, cue: `Clean up vocal clarity, keep sparse cello + light woodwinds beneath lyrics.` },
+          { section: 'Pre-Chorus Build', bars: '8 bars', energy: 65, cue: `Ascending strings & rhythmic pulse at ${track.bpm} BPM leading into hook.` },
+          { section: 'Chorus / Main Hook', bars: '16 bars', energy: 85, cue: `Full lift using ${activeList}${hasChoir ? ' + soaring choral doubles' : ''}.` },
+          { section: "Bridge (11 O'Clock Moment)", bars: '12 bars', energy: 92, cue: `Strip back 2 bars, then modulate +1 semitone into ${hasBrass ? 'heavy brass & choir climax' : 'full theatrical ensemble'}.` },
+          { section: 'Reprise / Outro', bars: '8 bars', energy: 35, cue: `Resolve softly onto tonic ${rootName} with clean vocal tail.` }
+        ];
+      } else if (style === 'indian') {
+        studioCurrentBlueprint = [
+          { section: 'Alap (Free Intro)', bars: '0:00–0:24', energy: 25, cue: `Establish tonic drone (${rootName} Sa) with slow unmetered ${hasBansuri ? 'bansuri / vocal glide' : 'melodic phrase'} in ${scaleName}.${dirNote}` },
+          { section: 'Mukhda (Hook)', bars: '8 cycles', energy: 55, cue: `Lock tuned vocal melody onto Sam (Beat 1) using ${track.bpm} BPM pulse.` },
+          { section: 'Antara (Upper Octave)', bars: '8 cycles', energy: 75, cue: `Rise toward upper octave notes while adding ${activeList}.` },
+          { section: 'Sanchari / Interlude', bars: '6 cycles', energy: 68, cue: `Call-and-response phrase between lead voice and ${hasBansuri ? 'tabla / flute' : 'strings'}.` },
+          { section: 'Tihai & Finale', bars: '4 cycles', energy: 90, cue: `Repeat rhythmic cadence 3x landing squarely on Sam in ${rootName}.` }
+        ];
+      } else if (style === 'pop') {
+        studioCurrentBlueprint = [
+          { section: 'Hook Tease Intro', bars: '4 bars', energy: 45, cue: `Start fast — filtered vocal chop from your cleaned take in ${rootName}.${dirNote}` },
+          { section: 'Verse 1 (Dry & Tight)', bars: '16 bars', energy: 52, cue: `High-pass 85Hz, keep centered vocals tight over sub pulse at ${track.bpm} BPM.` },
+          { section: 'Pre-Chorus Riser', bars: '8 bars', energy: 72, cue: `Automate stereo width wider; introduce percussion fill.` },
+          { section: 'Chorus Drop', bars: '16 bars', energy: 90, cue: `Wide stereo stack with ${activeList}; double lead vocal an octave soft underneath.` },
+          { section: 'Bridge → Final Chorus', bars: '20 bars', energy: 95, cue: `Half-time breakdown, then biggest hook with ad-libs.` }
+        ];
+      } else {
+        studioCurrentBlueprint = [
+          { section: 'Atmospheric Drone Intro', bars: '8 bars', energy: 28, cue: `Low ${rootName} drone + soft ${hasBansuri ? 'bansuri/violin motif' : 'string swell'} in ${scaleName}.${dirNote}` },
+          { section: 'Ostinato Build', bars: '12 bars', energy: 58, cue: `Add rhythmic low strings & ${track.bpm} BPM percussion pulse under tuned take.` },
+          { section: 'Brass & Hook Entry', bars: '16 bars', energy: 84, cue: `Bring in ${hasBrass ? 'heavy trumpets/brass hits' : 'layered leads'} answering the vocal melody.` },
+          { section: 'Choral / Hybrid Climax', bars: '16 bars', energy: 96, cue: `Full stack: ${activeList} with wide stereo choir & crisp transient control.` },
+          { section: 'Resolved Tail', bars: '8 bars', energy: 30, cue: `Drop percussion cleanly; fade reverb tail on tonic ${rootName}.` }
+        ];
+      }
+
+      renderArrangementList();
+    }
+
+    function renderArrangementList() {
+      const box = document.getElementById('studioArrangementList');
+      if (!box) return;
+      box.innerHTML = studioCurrentBlueprint.map((s, idx) => `
+        <div class="bg-studio-bg border border-studio-border rounded-lg p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-white">${idx + 1}. ${escapeHtml(s.section)}</span>
+            <span class="text-[10px] font-mono text-cyan-300">${escapeHtml(s.bars)} · ${s.energy}%</span>
+          </div>
+          <p class="text-[11px] text-studio-muted leading-relaxed">${escapeHtml(s.cue)}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderStudioLayers() {
+      const grid = document.getElementById('studioLayersGrid');
+      if (!grid) return;
+      grid.innerHTML = studioLayers.map(layer => {
+        const active = studioActiveLayers.has(layer);
+        return `<button type="button" data-layer="${escapeHtml(layer)}" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${
+          active ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40' : 'bg-studio-bg text-zinc-400 border-studio-border hover:text-white'
+        }">${active ? '✓ ' : '+ '}${escapeHtml(layer)}</button>`;
+      }).join('');
+      grid.querySelectorAll('[data-layer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const l = btn.dataset.layer;
+          if (studioActiveLayers.has(l)) studioActiveLayers.delete(l);
+          else studioActiveLayers.add(l);
+          renderStudioLayers();
+          generateArrangementBlueprint();
+        });
+      });
+    }
+
+    function playCompletedMock() {
+      clearStudioTimers();
+      const rootName = document.getElementById('studioRootSelect').value;
+      const rootPc = Math.max(0, CHROMA_NAMES.indexOf(rootName));
+      const droneFreq = midiToFreq(48 + rootPc);
+      const scaleKey = document.getElementById('studioScaleSelect').value;
+      const intervals = SCALE_INTERVALS[scaleKey] || [0, 2, 3, 5, 7, 8, 10];
+
+      // Drone bed
+      if (studioActiveLayers.has('Tanpura Drone') || studioActiveLayers.has('Sub Bass')) {
+        playTone(droneFreq, 3.2, 'sine');
+        playTone(droneFreq * 1.5, 3.0, 'sine');
+      }
+      // Chord pad / Brass
+      if (studioActiveLayers.has('String Pad') || studioActiveLayers.has('Heavy Brass')) {
+        [0, intervals[2] || 3, intervals[4] || 7].forEach(iv => {
+          playTone(midiToFreq(60 + rootPc + iv), 2.2, studioActiveLayers.has('Heavy Brass') ? 'sawtooth' : 'triangle');
+        });
+      }
+      // Melodic phrase + percussion ticks
+      [0, 1, 2, 4, 2, 1, 0].forEach((deg, idx) => {
+        const t = setTimeout(() => {
+          const iv = intervals[deg % intervals.length];
+          if (studioActiveLayers.has('Lead Melody')) playTone(midiToFreq(60 + rootPc + iv), 0.34, 'triangle');
+          if (studioActiveLayers.has('Percussion / Tabla')) playTone(idx === 0 || idx === 4 ? 190 : 320, 0.08, 'sine');
+        }, idx * 380);
+        studioPreviewTimers.push(t);
+      });
+      showToast('Playing completed mock arrangement with active layers.');
+    }
+
+    function renderStudioView() {
+      const sel = document.getElementById('studioTrackSelect');
+      if (!sel) return;
+      if (!state.tracks.length) {
+        sel.innerHTML = '<option value="">No recordings in vault</option>';
+        return;
+      }
+      if (!studioTrackId || !state.tracks.some(t => t.id === studioTrackId)) {
+        studioTrackId = state.tracks[0].id;
+      }
+      sel.innerHTML = state.tracks.map(t => `<option value="${t.id}" ${t.id === studioTrackId ? 'selected' : ''}>${escapeHtml(t.title)} (${escapeHtml(t.key)} · ${t.bpm} BPM)</option>`).join('');
+
+      const track = state.tracks.find(t => t.id === studioTrackId);
+      document.getElementById('studioTrackBadge').textContent = track ? `${track.genre} · ${track.bpm} BPM` : '--';
+      autoMatchTrackToStudio(track);
+      buildPitchContours(track);
+      renderStudioLayers();
+      generateArrangementBlueprint();
+    }
+
+    function exportTunedWav() {
+      const rootName = document.getElementById('studioRootSelect').value;
+      const track = state.tracks.find(t => t.id === studioTrackId);
+      const sr = 22050;
+      const notes = studioTunedContour.slice(0, 12);
+      const durPer = 0.28;
+      const totalSamples = Math.floor(sr * notes.length * durPer);
+      const buffer = new ArrayBuffer(44 + totalSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (o, str) => { for (let i = 0; i < str.length; i++) view.setUint8(o + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + totalSamples * 2, true);
+      writeStr(8, 'WAVE'); writeStr(12, 'fmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, totalSamples * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < totalSamples; i++) {
+        const idx = Math.min(notes.length - 1, Math.floor(i / (sr * durPer)));
+        const freq = midiToFreq(notes[idx]);
+        const localT = (i % (sr * durPer)) / (sr * durPer);
+        const env = Math.sin(Math.PI * localT);
+        const sample = Math.sin(2 * Math.PI * freq * (i / sr)) * 0.45 * env;
+        view.setInt16(offset, Math.max(-1, Math.min(1, sample)) * 0x7fff, true);
+        offset += 2;
+      }
+      const blob = new Blob([buffer], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(track?.title || 'tuned-track').replace(/\W+/g, '-').toLowerCase()}-${rootName}-tuned.wav`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported tuned melody reference WAV.', 'success');
+    }
+
+    function wireStudioEvents() {
+      document.getElementById('studioTrackSelect')?.addEventListener('change', (e) => {
+        studioTrackId = e.target.value;
+        const tr = state.tracks.find(t => t.id === studioTrackId);
+        document.getElementById('studioTrackBadge').textContent = tr ? `${tr.genre} · ${tr.bpm} BPM` : '--';
+        autoMatchTrackToStudio(tr);
+        buildPitchContours(tr);
+        generateArrangementBlueprint();
+      });
+      ['studioRootSelect', 'studioScaleSelect'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', () => {
+          buildPitchContours(state.tracks.find(t => t.id === studioTrackId));
+          generateArrangementBlueprint();
+        });
+      });
+      document.getElementById('studioStrengthSlider')?.addEventListener('input', (e) => {
+        document.getElementById('studioStrengthVal').textContent = `${e.target.value}%`;
+        buildPitchContours(state.tracks.find(t => t.id === studioTrackId));
+      });
+      document.getElementById('studioSpeedSlider')?.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        document.getElementById('studioSpeedVal').textContent = v >= 8 ? 'Hard Snap' : v >= 5 ? 'Natural' : 'Smooth';
+      });
+      document.getElementById('studioCentsSlider')?.addEventListener('input', (e) => {
+        document.getElementById('studioCentsVal').textContent = `${e.target.value} ¢`;
+      });
+      document.getElementById('studioAutoDetectTuneBtn')?.addEventListener('click', () => {
+        const tr = state.tracks.find(t => t.id === studioTrackId);
+        autoMatchTrackToStudio(tr);
+        buildPitchContours(tr);
+        showToast('Matched scale to track key & Raga.');
+      });
+      document.getElementById('studioPlayRawBtn')?.addEventListener('click', () => auditionStudioAudio(false));
+      document.getElementById('studioPlayTunedBtn')?.addEventListener('click', () => auditionStudioAudio(true));
+      document.getElementById('studioGenerateArrBtn')?.addEventListener('click', () => {
+        generateArrangementBlueprint();
+        showToast('Updated arrangement blueprint from your input.', 'success');
+      });
+      document.getElementById('studioStyleTemplate')?.addEventListener('change', generateArrangementBlueprint);
+      document.getElementById('studioPreviewArrBtn')?.addEventListener('click', playCompletedMock);
+      document.getElementById('studioExportWavBtn')?.addEventListener('click', exportTunedWav);
+      document.getElementById('studioSaveFixedBtn')?.addEventListener('click', () => {
+        const orig = state.tracks.find(t => t.id === studioTrackId);
+        if (!orig) return;
+        const rootName = document.getElementById('studioRootSelect').value;
+        const scaleName = document.getElementById('studioScaleSelect').value.split(':')[1];
+        const copy = {
+          ...orig,
+          id: 'trk-tuned-' + Date.now(),
+          title: `${orig.title} (Tuned · ${rootName})`,
+          key: `${rootName} ${scaleName.includes('Major') || scaleName.includes('Bilawal') || scaleName.includes('Yaman') ? 'Major' : 'Minor'}`,
+          raga: scaleName,
+          notes: `Pitch-corrected (${document.getElementById('studioStrengthSlider').value}% strength) & cleaned in Tune & Fix Studio. ${document.getElementById('studioUserDirection').value || ''}`,
+          sourceType: 'demo',
+          dateAdded: new Date().toISOString(),
+          synthNotes: studioTunedContour.slice(0, 8).map(midiToFreq)
+        };
+        state.tracks.unshift(copy);
+        saveState();
+        renderSidebarMeta();
+        showToast(`Saved "${copy.title}" to your vault!`, 'success');
+      });
+      document.getElementById('studioApplyArrBtn')?.addEventListener('click', () => {
+        const tr = state.tracks.find(t => t.id === studioTrackId);
+        if (!tr) return;
+        const summary = studioCurrentBlueprint.map(s => `${s.section} (${s.bars}): ${s.cue}`).join(' | ');
+        tr.notes = `${tr.notes}
+
+[Completed Arrangement] ${summary}`;
+        tr.checklist = studioCurrentBlueprint.map(s => ({ text: `Finish ${s.section} (${s.bars})`, done: false }));
+        saveState();
+        showToast('Saved arrangement blueprint & checklist to track.', 'success');
+      });
+    }
+
+    // Boot
+    wireEvents();
+    wireStudioEvents();
+    switchView('vault');
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+  </script>
+</body>
+</html>
